@@ -47,6 +47,8 @@ select,input[type=number]{min-height:40px;border:1px solid var(--line);backgroun
 .lg-btns button{min-height:76px;text-align:left;padding:12px 18px;background:#fff;border:1.5px solid #b9d3c2;color:#13261b;font-size:20px;font-weight:800;font-stretch:112%;border-radius:4px;box-shadow:0 2px 0 #d3e4d9}
 .lg-btns button small{display:block;font-size:13px;font-weight:500;color:#3f5a49;font-stretch:100%;margin-top:2px}
 .lg-btns button:hover{border-color:var(--grn)}
+.lg-btns button.ex{grid-column:1/-1;background:#13261b;border-color:#13261b;color:#fff;box-shadow:0 2px 0 #000}.lg-btns button.ex small{color:#b9d3c2}
+#lgIdW[hidden]{display:none!important}
 .lg-btns button.pri{background:var(--grn);border-color:var(--grn);color:#fff;box-shadow:0 2px 0 #0a4b2b}.lg-btns button.pri small{color:#d4eedd}
 .lg-form{max-width:520px;display:grid;gap:10px}
 .lg-form[hidden]{display:none}
@@ -76,10 +78,12 @@ select,input[type=number]{min-height:40px;border:1px solid var(--line);backgroun
     <div class="lg-btns" id="lgMain">
       <button class="pri" id="lgStu">Študent<small>Riešiť pridelenú úlohu</small></button>
       <button id="lgUc">Učiteľ<small>Zadávať úlohy a hodnotiť</small></button>
+      <button id="lgEx" class="ex">Zápočet<small>Vyriešiť zápočtovú modelovú situáciu</small></button>
     </div>
     <form class="lg-form" id="lgStuF" hidden>
       <label class="small" for="lgName" style="color:#9aa5ad">Meno a priezvisko</label>
       <input id="lgName" autocomplete="name" required>
+      <div id="lgIdW" hidden style="display:grid;gap:10px"><label class="small" for="lgId">ID študenta (AIS)</label><input id="lgId"></div>
       <div class="row"><button type="submit" class="pri">Pokračovať</button><button type="button" class="lgBack">Späť</button></div>
     </form>
     <form class="lg-form" id="lgUcF" hidden>
@@ -105,6 +109,9 @@ header h1{color:light-dark(#13261b,#e7eaec)}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ctrl label{display:flex;gap:6px;align-items:center;font-size:14px}
 .modesel select{font-weight:700;border-color:var(--ink)}
+body.exam .noexam{display:none!important}
+body.exam #p-scen fieldset,body.exam #area,body.exam #nF,body.exam #seed,body.exam #pD,body.exam #pV{pointer-events:none;opacity:.6}
+.pass{color:#1d7a3a;font-weight:800}.fail{color:var(--red);font-weight:800}
 .asgbar{width:100%;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--grn);color:var(--bg);padding:8px 12px;border-radius:3px;font-size:14px}
 .asgbar[hidden]{display:none}.asgbar{color:#fff}.asgbar b{font-size:16px}.asgbar button{min-height:34px;background:#fff;color:#13261b;border-color:#fff}
 </style>
@@ -116,16 +123,17 @@ header h1{color:light-dark(#13261b,#e7eaec)}
   </div>
   <div class="clock"><span class="mut">deň</span><b id="day">0</b></div>
   <div class="ctrl" style="width:100%">
-    <label class="modesel">Režim <select id="mode"><option value="auto">Ukážka – opatrenia automaticky</option><option value="student">Študent rozhoduje sám</option></select></label>
+    <label class="modesel noexam">Režim <select id="mode"><option value="auto">Ukážka – opatrenia automaticky</option><option value="student">Študent rozhoduje sám</option></select></label>
     <button class="pri" id="bRun">Spustiť</button>
     <button id="b1">+1 deň</button>
     <button id="b7">+7 dní</button>
     <label>Rýchlosť <select id="speed"><option value="600">pomaly</option><option value="250" selected>stredne</option><option value="60">rýchlo</option></select></label>
-    <button id="bSnap" title="Uloží aktuálny stav, ku ktorému sa môžete vrátiť">Uložiť bod</button>
-    <button id="bRestore" disabled>Vrátiť k bodu</button>
-    <button id="bReset">Reset na deň 0</button>
+    <button class="noexam" id="bSnap" title="Uloží aktuálny stav, ku ktorému sa môžete vrátiť">Uložiť bod</button>
+    <button class="noexam" id="bRestore" disabled>Vrátiť k bodu</button>
+    <button class="noexam" id="bReset">Reset na deň 0</button>
     <label title="Ukáže aj infekcie, ktoré úrady ešte neodhalili"><input type="checkbox" id="truth"> Skutočný stav (aj neodhalené)</label>
     <button class="sMus" aria-pressed="true">Hudba</button><button class="sFx" aria-pressed="true">Efekty</button>
+    <label>Motív <select id="theme"><option value="light">Svetlý</option><option value="dark">Tmavý</option><option value="system">Podľa systému</option></select></label>
   </div>
   <div class="asgbar" id="asgbar" hidden><span>Úloha: <b id="asgT"></b></span><span id="asgD"></span><span id="asgS"></span><button id="asgOpen">Otvorené rozhodnutia</button><button id="asgEnd">Ukončiť a odovzdať</button></div>
 </header>
@@ -162,7 +170,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px so
     </svg>
     <div class="mapbar">
       <button id="zIn" aria-label="Priblížiť">+</button><button id="zOut" aria-label="Oddialiť">−</button><button id="zFit">Celá oblasť</button>
-      <button id="mWb" title="Kliknutím do mapy pridáte pozitívny nález u diviaka">Nález u diviaka</button>
+      <button class="noexam" id="mWb" title="Kliknutím do mapy pridáte pozitívny nález u diviaka">Nález u diviaka</button>
     </div>
     <details class="legend" open><summary><b>Legenda</b></summary><div class="lg">
       <span><i style="background:var(--farm)"></i>chov ošípaných (veľkosť = typ)</span>
@@ -210,7 +218,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px so
     <div class="tabs" role="tablist">
       <button role="tab" data-t="scen" aria-selected="true">Scenár</button>
       <button role="tab" data-t="opat" aria-selected="false">Opatrenia</button>
-      <button role="tab" data-t="prog" aria-selected="false">Prognóza</button>
+      <button class="noexam" role="tab" data-t="prog" aria-selected="false">Prognóza</button>
       <button role="tab" data-t="ulohy" aria-selected="false">Úlohy</button>
       <button role="tab" data-t="ucitel" aria-selected="false" id="tabUc" hidden>Učiteľ</button>
       <button role="tab" data-t="leg" aria-selected="false">Legislatíva</button>
@@ -225,12 +233,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px so
       </div>
       <div class="fld"><span>Drobnochovy (1–12 ks, pre vlastnú spotrebu): <b id="vD">70</b> %</span><input type="range" id="pD" min="0" max="95" value="70"></div>
       <div class="fld"><span>Veľkochovy (800–6000 ks): <b id="vV">10</b> % · zvyšok stredné chovy (30–500 ks): <b id="vS">20</b> %</span><input type="range" id="pV" min="0" max="60" value="10"></div>
-      <div class="row"><button class="pri" id="bGen">Vygenerovať chovy</button></div>
+      <div class="row noexam"><button class="pri" id="bGen">Vygenerovať chovy</button></div>
       <p class="small mut">Chovy, názvy a registračné čísla sú vymyslené. Umiestnené sú pri skutočných obciach zvolenej oblasti.</p>
-      <h3>2. Zavlečenie nákazy</h3>
+      <div class="noexam"><h3>2. Zavlečenie nákazy</h3>
       <p class="small">Kliknite na chov v mape a v jeho karte zvoľte „Zavliecť nákazu“. Infekcia je spočiatku skrytá a chovateľ ju musí spozorovať. Prípadne:</p>
-      <div class="row"><button id="bRandPrim">Náhodné skryté zavlečenie</button><button id="bWbSeed">Ohnisko u diviakov v oblasti</button></div>
-      <details><summary><b>Parametre modelu</b> <span class="small mut">(ilustratívne, nekalibrované)</span></summary>
+      <div class="row"><button id="bRandPrim">Náhodné skryté zavlečenie</button><button id="bWbSeed">Ohnisko u diviakov v oblasti</button></div></div>
+      <details class="noexam"><summary><b>Parametre modelu</b> <span class="small mut">(ilustratívne, nekalibrované)</span></summary>
         <div class="fld"><span>Lokálne šírenie medzi chovmi (nepriame kontakty): <b id="vLoc"></b></span><input type="range" id="kLoc" min="0" max="0.2" step="0.005" value="0.04"></div>
         <div class="fld"><span>Prenos z diviakov do chovov: <b id="vWbP"></b></span><input type="range" id="kWb" min="0" max="0.2" step="0.005" value="0.015"></div>
         <div class="fld"><span>Šírenie AMO v populácii diviakov: <b id="vWbS"></b></span><input type="range" id="kWbS" min="0" max="0.2" step="0.005" value="0.03"></div>
@@ -534,17 +542,20 @@ function applyDecision(s,inc,ch,rad,R){
   const d=s.day,j=inc.j,f=j>=0?s.f[j]:null,g=j>=0?F[j]:null,o=j>=0?s.ob.find(x=>x.j===j):null;const has=k=>ch.includes(k);
   const opts=OPT[inc.k];let ok=0,bad=0,miss=0;const fb=[];
   opts.forEach(([k,good,txt,exp])=>{const c=has(k);if(good&&c)ok++;else if(!good&&c)bad++;else if(good&&!c)miss++;fb.push({k,good,c,txt,exp})});
-  let extra='';
+  let extra='';const crit=[];
   if(inc.k==='sus'){
+    if(!has('samp'))crit.push('Pri podozrení neboli odobraté vzorky');if(has('sell'))crit.push('Predaj ošípaných z podozrivého chovu');if(has('vacc'))crit.push('Vakcinácia proti AMO');
     if(has('restr')){f.restr=1;log(s,`Chov ${g.name} úradne uzatvorený.`,'','')}
     if(has('census')){const[nm,set]=traceContacts(s,j);log(s,`Šetrenie v chove ${g.name}: ${nm} presunov za 30 dní, ${set.size} kontaktných chovov pod dozorom.`,'','')}
     if(has('samp')){if(!f.neg&&f.st>=1&&f.st<=3){f.samp=d;log(s,`Vzorky z chovu ${g.name} odoslané do laboratória.`,'','a')}else{f.st=0;f.neg=0;f.restr=0;log(s,`Vzorky z chovu ${g.name}: výsledok negatívny.`,'','')}}
     if(has('sell')&&!f.neg&&f.st>=1&&f.st<=3){const c=F.filter((x,k)=>s.f[k].st===0&&x.t!=='D'&&Math.hypot(x.x-g.x,x.y-g.y)<60);if(c.length){infect(s,c[Math.floor(R()*c.length)].i,'move',j,R)}log(s,`Z chovu ${g.name} boli predané ošípané. Nákaza sa môže šíriť ďalej.`,'','r')}
   }else if(inc.k==='conf'){
+    if(!has('cull')&&o.cull==null)crit.push('V ohnisku nebolo nariadené usmrtenie');if(!has('zones')&&!o.zones)crit.push('Okolo ohniska neboli vymedzené pásma');
+    if(has('bury'))crit.push('Zakopanie kadáverov na farme');if(has('meat'))crit.push('Uvoľnenie mäsa z ohniska');if(has('vacc'))crit.push('Vakcinácia proti AMO');if(has('partial'))crit.push('Usmrtenie iba chorých ošípaných');
     if(has('cull')&&o.cull==null){o.cull=d+M.cullD;f.cullOrd=1;log(s,`Nariadené usmrtenie v ohnisku č. ${o.n} (do ${M.cullD} dní).`,'','r')}
     if(has('cd'))o.cd=true;
     if(has('zones')&&!o.zones){o.zones=true;o.pz=rad.pz;o.sz=Math.max(rad.pz,rad.sz);log(s,`Vymedzené ochranné pásmo ${o.pz} km a pásmo dohľadu ${o.sz} km okolo ohniska č. ${o.n}.`,'','r');
-      if(o.pz<3||o.sz<10){bad++;extra='Polomer pásiem je menší ako minimum podľa prílohy V nar. 2020/687 (3 km a 10 km).'}}
+      if(o.pz<3||o.sz<10){bad++;crit.push('Pásma menšie ako minimum (3 km / 10 km)');extra='Polomer pásiem je menší ako minimum podľa prílohy V nar. 2020/687 (3 km a 10 km).'}}
     if(has('move'))o.move=true;if(has('clin'))o.clin=true;
     if(has('trace')){const[nm,set]=traceContacts(s,j);log(s,`Vysledovanie kontaktov ohniska č. ${o.n}: ${nm} presunov, ${set.size} kontaktných chovov pod dozorom.`,'','')}
     if(has('bury')){wbAt(s,g.x,g.y,2,R);log(s,`Kadávery z ohniska č. ${o.n} zakopané na farme. O niekoľko dní nájdu poľovníci pozitívne diviaky.`,'','w')}
@@ -552,7 +563,7 @@ function applyDecision(s,inc,ch,rad,R){
     if(!s.firstConf){s.firstConf=true}
   }else if(inc.k==='post'){
     if(has('cd')&&o&&o.clean==null){o.clean=d+2;o.cd=true}
-  }else if(inc.k==='wb'){const A=s.act,D=A.done;
+  }else if(inc.k==='wb'){const A=s.act,D=A.done;if(has('drive'))crit.push('Nahánka v oblasti nálezu AMO u diviaka');if(has('pz3'))crit.push('Plošné usmrtenie chovov okolo nálezu u diviaka');
     if(has('izone')){A.izone=1;log(s,'Vymedzená infikovaná zóna, žiadosť o reštrikčné pásmo II.','','w')}
     if(has('search')&&!D.search){A.wbMul*=.6;D.search=1}
     if(has('hunt')&&!D.hunt){A.wbMul*=.7;D.hunt=1}
@@ -563,13 +574,18 @@ function applyDecision(s,inc,ch,rad,R){
   const max=opts.filter(x=>x[1]).length,pts=Math.max(0,ok-bad);
   s.score.p+=pts;s.score.max+=max;inc.done=true;
   s.dec.push({d,k:inc.k,j,ch,ok,bad,miss,pts,max});
-  return{fb,ok,bad,miss,pts,max,extra};
+  s.crit=s.crit||[];const where=g?` (${g.name}, ${g.obec})`:inc.obec?` (pri obci ${inc.obec})`:'';crit.forEach(t=>s.crit.push({d,t:t+where}));
+  return{fb,ok,bad,miss,pts,max,extra,crit};
 }
 function applyEvents(s){if(!s.asg)return;for(const ev of s.asg.events||[]){if(s.evDone[ev.id])continue;if(ev.day!==-1&&ev.day>s.day)continue;
   s.evDone[ev.id]=1;const R=rngF(hashS(String(s.asg.seed)+ev.id));const cand=t=>s.f.map((f,j)=>j).filter(j=>s.f[j].st===0&&t.includes(F[j].t));
   if(ev.type==='farm'||ev.type==='farmD'){const c=cand(ev.type==='farm'?'VS':'D');if(c.length){const j=c[Math.floor(R()*c.length)];infect(s,j,'prim',-1,R)}}
   else if(ev.type==='sus'){const c=cand('VSD');if(c.length){const j=c[Math.floor(R()*c.length)];infect(s,j,'prim',-1,R);s.f[j].tOn=s.day;s.f[j].tInf=s.day-6;s.f[j].st=3;s.f[j].tDet=s.day;const g=F[j];
     log(s,`Hlásenie podozrenia: ${g.name}, ${g.obec} (okres ${g.okres}). Chovateľ hlási náhle úhyny.`,'','a');addInc(s,'sus',j)}}
+  else if(ev.type==='farmAt'){const j=ev.j;if(F[j]&&s.f[j].st===0){infect(s,j,'prim',-1,R);if(ev.how==='sus'){s.f[j].tOn=s.day;s.f[j].tInf=s.day-6;s.f[j].st=3;s.f[j].tDet=s.day;const g=F[j];
+    log(s,`Hlásenie podozrenia: ${g.name}, ${g.obec} (okres ${g.okres}). Chovateľ hlási náhle úhyny.`,'','a');addInc(s,'sus',j)}}}
+  else if(ev.type==='wbAt'){const R2=rngF(hashS(ev.id));wbAt(s,ev.x,ev.y,2,R2);let nm='',b=1e9;OBCE.forEach(o=>{const dd=Math.hypot(o.x-ev.x,o.y-ev.y);if(dd<b){b=dd;nm=o.n}});
+    log(s,`Poľovník našiel uhynutého diviaka pri obci ${nm}. Laboratórium potvrdilo AMO.`,'','w');addInc(s,'wb',-1,{x:ev.x,y:ev.y,obec:nm})}
   else if(ev.type==='wb'){const ob=OBCE.filter(o=>inArea(o,AREA));const o=ob[Math.floor(R()*ob.length)];wbAt(s,o.x,o.y,3,R);
     log(s,`Poľovník našiel uhynutého diviaka pri obci ${o.n} (okres ${o.o}). Laboratórium potvrdilo AMO.`,'','w');addInc(s,'wb',-1,{x:o.x,y:o.y,obec:o.n})}
 }}
@@ -595,7 +611,9 @@ function farmLook(j){const f=S.f[j],T=$('#truth').checked;
 function drawFarms(){if(!S)return;const k=farmScale();
   $('#gFarm').innerHTML=F.map((g,j)=>{const[fl,ring]=farmLook(j);const r=(TYP[g.t].r*k).toFixed(2);
     return`<circle class="f" data-i="${j}" cx="${g.x.toFixed(2)}" cy="${g.y.toFixed(2)}" r="${r}" fill="${fl}"${ring?` style="stroke:${ring};stroke-width:2.2"`:''}/>`}).join('');
-  $('#gSel').innerHTML=selJ>=0?`<circle class="selring" cx="${F[selJ].x}" cy="${F[selJ].y}" r="${(TYP[F[selJ].t].r*k*2).toFixed(2)}"/>`:'';
+  $('#gSel').innerHTML=(selJ>=0?`<circle class="selring" cx="${F[selJ].x}" cy="${F[selJ].y}" r="${(TYP[F[selJ].t].r*k*2).toFixed(2)}"/>`:'')+
+    (typeof role!=='undefined'&&role==='ucitel'&&typeof evRows!=='undefined'?evRows.filter(e=>e.type==='farmAt'||e.type==='wbAt').map((e,i)=>{const x=e.type==='farmAt'?F[e.j].x:e.x,y=e.type==='farmAt'?F[e.j].y:e.y,r=(3.2*k).toFixed(2),fs=(4*k).toFixed(2);
+      return`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${e.type==='farmAt'?'#c8102e':'#8a5a2b'}" stroke-width="2.5" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/><text x="${x}" y="${(y-3.6*k).toFixed(2)}" font-size="${fs}" text-anchor="middle" font-weight="800" fill="#0f6b3d">d${e.day}</text>`}).join(''):'');
   const xs=Math.max(.5,VB[2]/300);
   $('#gWb').innerHTML=S.wb.filter(w=>S.day-w.d<120).map(w=>`<path class="wbx" d="M${(w.x-xs).toFixed(2)} ${(w.y-xs).toFixed(2)}l${2*xs} ${2*xs}m0 ${-2*xs}l${-2*xs} ${2*xs}"/>`).join('');
   $('#gZone').innerHTML=S.ob.filter(o=>o.zones&&S.day<o.szEnd).map(o=>{const c=F[o.j];return`<circle class="sz" cx="${c.x}" cy="${c.y}" r="${o.sz}"/><circle class="pz${S.day>=o.pzEnd?' end':''}" cx="${c.x}" cy="${c.y}" r="${o.pz}"/>`}).join('');
@@ -610,6 +628,9 @@ svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x
   const r=svg.getBoundingClientRect(),s=VB[2]/r.width;VB[0]=drag.vb[0]-dx*s;VB[1]=drag.vb[1]-dy*s;svg.setAttribute('viewBox',VB.join(' '))});
 svg.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved)return;
   const el=document.elementFromPoint(e.clientX,e.clientY);
+  if(typeof ucModel!=='undefined'&&ucModel){const p=toWorld(e);const md=Math.max(0,+$('#mDay').value||0);
+    if(el&&el.dataset&&el.dataset.i!==undefined){const j=+el.dataset.i;evRows.push({type:'farmAt',j,day:md,how:$('#mHow').value})}else evRows.push({type:'wbAt',x:+p.x.toFixed(2),y:+p.y.toFixed(2),day:md});
+    evRowsView();drawFarms();SFX.click();return}
   if(wbMode){const p=toWorld(e);S.wb.push({x:p.x,y:p.y,d:S.day});wbFirstLog(p.x,p.y);render();openInc();return}
   if(el&&el.dataset&&el.dataset.i!==undefined){selJ=+el.dataset.i;tab('scen');render()}});
 $('#zIn').onclick=()=>zoomAt(VB[0]+VB[2]/2,VB[1]+VB[3]/2,1/1.4);
@@ -654,7 +675,7 @@ function detail(){if(selJ<0){$('#detail').innerHTML='';return}const g=F[selJ],f=
   <dt>Typ</dt><dd>${TYP[g.t].n}, ${fmt(g.pigs)} ošípaných</dd><dt>Biol. bezpečnosť</dt><dd>${Math.round(g.bio*100)} %</dd>
   <dt>Stav</dt><dd>${T?STT[f.st]:ST[f.st]}${f.traced?' · kontaktný chov pod dozorom':''}</dd><dt>Pásmo</dt><dd>${zone}</dd>
   <dt>Obchodní partneri</dt><dd>${EDG.filter(e=>e.f===selJ||e.t===selJ).length}</dd></dl>
-  <div class="row">${S.asg?'':`<button class="red" id="bInf" ${f.st!==0?'disabled':''}>Zavliecť nákazu</button>`}<button id="bSus" ${f.st>=3&&f.st!==6?'disabled':''}>Nahlásiť podozrenie</button><button id="bX">Zavrieť</button></div></div>`;
+  <div class="row">${S.asg?'':`<button class="red" id="bInf" ${f.st!==0?'disabled':''}>Zavliecť nákazu</button>`}<button class="noexam" id="bSus" ${f.st>=3&&f.st!==6?'disabled':''}>Nahlásiť podozrenie</button><button id="bX">Zavrieť</button></div></div>`;
   if($('#bInf'))$('#bInf').onclick=()=>{const R=rngF(Date.now());infect(S,selJ,'prim',-1,R);S.f[selJ].tInf=S.day;log(S,`(Inštruktor) Do chovu ${g.name} bola zavlečená nákaza. Úrady o tom zatiaľ nevedia.`,'','');render()};
   $('#bSus').onclick=()=>{const ff=S.f[selJ];if(S.mode==='student'){if(ff.st<3||ff.st===6){if(ff.st===0){ff.st=3;ff.tDet=S.day;ff.neg=1}else{ff.st=3;ff.tDet=S.day}log(S,`Hlásenie podozrenia v chove ${g.name}, ${g.obec}.`,'','a');addInc(S,'sus',selJ);render();openInc()}return}
     if(ff.st>=1&&ff.st<=2||ff.st===6){ff.st=3;ff.tDet=S.day;log(S,`Podozrenie na AMO nahlásené v chove ${g.name}, ${g.obec}. RVPS odobrala vzorky.`,'Zákon č. 39/2007 Z. z.','a')}else log(S,`Podozrenie v chove ${g.name}: vzorky odobraté, laboratórny výsledok negatívny.`,'','');render()};
@@ -677,7 +698,10 @@ $('#bRestore').onclick=()=>{if(!snap)return;stop();S=clone(snap);render()};
 $('#bReset').onclick=()=>{stop();S=base?clone(base):newSim(curMode());selJ=-1;render()};
 $('#truth').onchange=()=>{$('#lgTruth').hidden=!$('#truth').checked;render()};
 
-function doGen(){stop();AREA=$('#area').value;generate(AREA,Math.min(2500,Math.max(20,+$('#nF').value||150)),+$('#pD').value,+$('#pV').value,+$('#seed').value||1);
+let GENP=null;
+function doGen(){stop();AREA=$('#area').value;GENP={area:AREA,nF:Math.min(2500,Math.max(20,+$('#nF').value||150)),pD:+$('#pD').value,pV:+$('#pV').value,seed:+$('#seed').value||1};generate(GENP.area,GENP.nF,GENP.pD,GENP.pV,GENP.seed);
+  if(typeof evRows!=='undefined'&&evRows.some(e=>e.type==='farmAt'||e.type==='wbAt')){evRows=evRows.filter(e=>e.type!=='farmAt'&&e.type!=='wbAt');if(ucReady){evRowsView();$('#ucMsg').textContent='Chovy boli vygenerované nanovo, preto som vymodelované ohniská a nálezy odstránil. Vymodelujte ich znova.'}}
+  if(typeof ucReady!=='undefined'&&ucReady&&$('#ucArea'))$('#ucArea').textContent=areaName(GENP.area)+', '+GENP.nF+' chovov, seed '+GENP.seed;
   S=newSim(curMode());selJ=-1;snap=null;$('#bRestore').disabled=true;
   const c={V:0,S:0,D:0};F.forEach(f=>c[f.t]++);
   log(S,`Vygenerovaných ${F.length} fiktívnych chovov (${areaName(AREA)}): ${c.V} veľkochovov, ${c.S} stredných chovov, ${c.D} drobnochovov; ${EDG.length} obchodných väzieb.`,'','');
@@ -793,18 +817,20 @@ const PRE=[
   q:'Nákaza vstúpila do stredného chovu napojeného na obchod. Zvýšte intenzitu obchodu na 2,5. Sledujte vzdialené ohniská (presuny). Porovnajte beh s vypnutým a zapnutým vysledovaním kontaktov a preventívnym usmrtením. Čo hovorí register ohnísk o zdroji?'}
 ];
 $('#p-ulohy').innerHTML=`<div id="stuBox"><h3>Moje úlohy</h3>
-  <div class="fld"><span>Vaše meno (uvidí ho učiteľ pri výsledku)</span><input id="stName" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px" autocomplete="name"></div>
+  <div class="row"><label class="fld"><span>Meno a priezvisko</span><input id="stName" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px" autocomplete="name"></label>
+  <label class="fld"><span>ID študenta (AIS) – pri zápočte povinné</span><input id="stId" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px"></label></div>
   <div class="warn" id="stMsg"></div>
+  <div id="exList"></div>
   <div id="stuList"><p class="small mut">Načítavam úlohy…</p></div>
   <details id="stCodeD"><summary><b>Spustiť z kódu od učiteľa</b></summary><textarea id="stCode" rows="3" style="width:100%;font:13px monospace;border:1px solid var(--line);padding:8px;margin-top:6px"></textarea><button id="stCodeGo">Spustiť úlohu</button></details></div>
-  <h3>Cvičné scenáre</h3><p class="small">Voľné cvičenie. Fungujú v oboch režimoch (pozri prepínač Režim hore). Každý scenár vygeneruje rovnaké chovy pre všetkých (rovnaký seed).</p>`+
+  <div class="noexam"><h3>Cvičné scenáre</h3><p class="small">Voľné cvičenie. Fungujú v oboch režimoch (pozri prepínač Režim hore). Každý scenár vygeneruje rovnaké chovy pre všetkých (rovnaký seed).</p>`+
   PRE.map((p,i)=>`<div class="card"><h2>${esc(p.n)}</h2><p class="small">${esc(p.q)}</p><button class="pri" data-pre="${i}">Načítať scenár</button></div>`).join('')+
   `<h3>Otázky na diskusiu</h3><ol class="tasks small">
   <li>Prečo sa pri AMO nepoužíva vakcinácia a čím sa to líši od iných chorôb kategórie A?</li>
   <li>Zmenšite ochranné pásmo na 1 km. Čo sa stane? Prečo legislatíva stanovuje minimálny polomer?</li>
   <li>V prognóze porovnajte „Len povinné minimum“ a „Bez opatrení“. Prečo môžu byť priame náklady bez opatrení nižšie, a predsa ide o horšiu stratégiu?</li>
   <li>Otvorte cvičné opatrenia RVPS pri niektorom ohnisku. Ktoré obce sú v pásmach a ako by ste ich vymedzili podľa katastrov?</li>
-  <li>Aký je rozdiel medzi reštrikčným pásmom II a III podľa nar. 2023/594?</li></ol>`;
+  <li>Aký je rozdiel medzi reštrikčným pásmom II a III podľa nar. 2023/594?</li></ol></div>`;
 $('#p-ulohy').addEventListener('click',e=>{
   const ab=e.target.closest('[data-asg]');if(ab){const a=ASG.find(x=>x.id===ab.dataset.asg);if(a)startAsg(a);return}
   if(e.target.id==='stCodeGo'){try{startAsg(asgFromCode($('#stCode').value))}catch(err){$('#stMsg').textContent='Kód úlohy nie je platný.'}return}
@@ -854,55 +880,105 @@ const lsJ=k=>{try{return JSON.parse(LS.get(k)||'[]')}catch(e){return[]}};const l
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
 function asgBar(){const a=S&&S.asg;$('#asgbar').hidden=!a;$('#truth').disabled=!!(a&&!a.ended);if(a&&!a.ended&&$('#truth').checked){$('#truth').checked=false;$('#lgTruth').hidden=true}
-  if(!a)return;$('#asgT').textContent=a.title;$('#asgD').textContent=`deň ${S.day} z ${a.days}`;$('#asgS').textContent=`body ${S.score.p} / ${S.score.max}`;$('#asgOpen').textContent=openIncs().length?`Otvorené rozhodnutia (${openIncs().length})`:'Otvorené rozhodnutia'}
-function startAsg(a){stop();if(!$('#stName').value.trim()){$('#stName').focus();$('#stMsg').textContent='Najprv zadajte svoje meno.';tab('ulohy');return}
+  document.body.classList.toggle('exam',!!(a&&a.exam&&!a.ended));
+  if(!a)return;$('#asgT').textContent=(a.exam?'ZÁPOČET – ':'')+a.title;$('#asgD').textContent=`deň ${S.day} z ${a.days}`;$('#asgS').textContent=`body ${S.score.p} / ${S.score.max}`;$('#asgOpen').textContent=openIncs().length?`Otvorené rozhodnutia (${openIncs().length})`:'Otvorené rozhodnutia'}
+const fmtDT=s=>{if(!s)return'';const d=new Date(s);return isNaN(d)?s:d.toLocaleString('sk-SK',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+function exWindow(a){const now=Date.now(),f=a.from?Date.parse(a.from):-Infinity,t=a.to?Date.parse(a.to):Infinity;return now<f?'pred':now>t?'po':'otvorene'}
+async function myAttempts(a){let n=+(LS.get('amo-att-'+a.id)||0);
+  if(db&&uid){try{const c=await db.doc('submissions/'+uid).get();const r=c.exists?((c.data().results||{})[a.id]):null;if(r&&r.attempt)n=Math.max(n,r.attempt)}catch(e){}}return n}
+async function saveMine(r){LS.set('amo-res-'+r.aid,JSON.stringify(r));if(!db||!uid)return false;
+  try{const ref=db.doc('submissions/'+uid);const cur=await ref.get();const res=Object.assign({},cur.exists?(cur.data().results||{}):{});res[r.aid]=r;await ref.set({name:r.name,sid:r.sid||'',results:res});return true}catch(e){return false}}
+async function startAsg(a){stop();const msg=t=>{$('#stMsg').textContent=t;tab('ulohy')};
+  if(!$('#stName').value.trim()){$('#stName').focus();return msg('Najprv zadajte svoje meno.')}
+  let attempt=0;
+  if(a.exam&&role!=='ucitel'){
+    if(!$('#stId').value.trim()){$('#stId').focus();return msg('Pri zápočte zadajte svoje ID študenta (AIS).')}
+    const w=exWindow(a);if(w==='pred')return msg(`Zápočet „${a.title}“ sa otvorí ${fmtDT(a.from)}.`);if(w==='po')return msg(`Zápočet „${a.title}“ bol uzavretý ${fmtDT(a.to)}.`);
+    const used=await myAttempts(a),allowed=1+(a.retry||[]).filter(x=>x===uid).length;
+    if(used>=allowed)return msg('Tento zápočet ste už začali alebo absolvovali. Ak potrebujete nový pokus, obráťte sa na vyučujúceho.');
+    attempt=used+1;LS.set('amo-att-'+a.id,String(attempt));
+    saveMine({v:2,aid:a.id,title:a.title,exam:true,name:$('#stName').value.trim(),sid:$('#stId').value.trim(),uid,status:'rozpracovaný',attempt,at:new Date().toISOString()});
+  }
+  $('#stMsg').textContent='';
   $('#area').value=a.area;$('#nF').value=a.nF;$('#pD').value=a.pD;$('#pV').value=a.pV;upd();
-  const seed=a.same?a.seed:(a.seed+hashS(uid||'x'))%1000000;$('#seed').value=seed;$('#mode').value='student';syncMode();
-  doGen();S.asg={id:a.id,title:a.title,days:a.days,events:(a.events||[]).slice(),seed,note:a.note||''};
-  log(S,`Začatá úloha „${a.title}“. ${a.note||''}`,'','');base=clone(S);render();tab('scen');
-  $('#docTxt').textContent=`${a.title}\n\n${a.note||''}\n\nOblasť: ${areaName(a.area)} · trvanie ${a.days} dní simulácie.\n\nAko to funguje: spustite simuláciu tlačidlom Spustiť. Keď nastane udalosť (podozrenie, potvrdené ohnisko, nález u diviaka), simulácia sa zastaví a vy rozhodnete, čo nariadite. Za správne kroky dostanete body, nesprávne body uberajú. Výsledok ovplyvní aj to, ako sa nákaza ďalej šíri.`;
-  $('#dlg h2').textContent='Zadanie úlohy';$('#dlg').showModal()}
-function result(){const a=S.asg;return{v:1,aid:a.id,title:a.title,name:$('#stName').value.trim(),p:S.score.p,max:S.score.max,pct:S.score.max?Math.round(100*S.score.p/S.score.max):0,
+  const seed=(a.same||a.exam)?a.seed:(a.seed+hashS(uid||'x'))%1000000;$('#seed').value=seed;$('#mode').value='student';syncMode();
+  doGen();S.asg={id:a.id,title:a.title,days:a.days,events:(a.events||[]).slice(),seed,note:a.note||'',exam:!!a.exam,thr:a.thr||70,critFail:a.critFail!==false,attempt};
+  log(S,`Začatá ${a.exam?'zápočtová úloha':'úloha'} „${a.title}“. ${a.note||''}`,'','');base=clone(S);render();tab('scen');
+  $('#docTxt').textContent=`${a.title}\n\n${a.note||''}\n\nOblasť: ${areaName(a.area)} · trvanie ${a.days} dní simulácie.\n\n`+(a.exam?
+    `ZÁPOČET\n• Na úspešné absolvovanie potrebujete aspoň ${a.thr||70} % bodov za rozhodnutia.\n${a.critFail!==false?'• Každá kritická chyba (napr. neodobraté vzorky, nenariadené usmrtenie, nevymedzené pásma, vakcinácia) znamená nesplnenie.\n':''}• Máte jeden pokus. Neobnovujte a nezatvárajte stránku, kým úlohu neodovzdáte.\n• Simulácia sa skončí po ${a.days} dňoch alebo tlačidlom „Ukončiť a odovzdať“.\n\n`:'')+
+    `Ako to funguje: spustite simuláciu tlačidlom Spustiť. Keď nastane udalosť (podozrenie, potvrdené ohnisko, nález u diviaka), simulácia sa zastaví a vy rozhodnete, čo nariadite. Za správne kroky dostanete body, nesprávne body uberajú. Výsledok ovplyvní aj to, ako sa nákaza ďalej šíri.`;
+  $('#dlg h2').textContent=a.exam?'Zadanie zápočtu':'Zadanie úlohy';$('#dlg').showModal()}
+function result(){const a=S.asg;const crit=(S.crit||[]).map(c=>`deň ${c.d}: ${c.t}`);
+  const pct=S.score.max?Math.round(100*S.score.p/S.score.max):0;const pass=a.exam?(pct>=a.thr&&(!a.critFail||crit.length===0)):null;
+  return{v:2,aid:a.id,title:a.title,exam:!!a.exam,name:$('#stName').value.trim(),sid:$('#stId').value.trim(),uid,attempt:a.attempt||1,status:'odovzdaný',thr:a.thr,pass,crit,p:S.score.p,max:S.score.max,pct,
   ob:S.ob.length,inf:S.f.filter(f=>f.tInf!=null).length,pigs:S.cost.pigs,cost:Math.round(S.cost.cull+S.cost.cd+S.cost.zone),wb:S.wb.length,day:S.day,ndec:S.dec.length,
   bad:S.dec.reduce((t,x)=>t+x.bad,0),miss:S.dec.reduce((t,x)=>t+x.miss,0),at:new Date().toISOString()}}
-function finishAsg(){if(!S.asg)return;stop();S.asg.ended=1;const r=result();const code='AMOV.'+enc(r);
-  $('#dlg h2').textContent='Výsledok úlohy';
-  $('#docTxt').textContent=`${r.title}\nŠtudent: ${r.name}\n\nRozhodnutia: ${r.p} / ${r.max} bodov (${r.pct} %), ${r.ndec} rozhodnutí, ${r.bad} nesprávnych krokov, ${r.miss} vynechaných správnych krokov.\nPotvrdené ohniská: ${r.ob} · infikované chovy spolu (skutočnosť): ${r.inf}\nUsmrtené ošípané: ${fmt(r.pigs)} · nálezy u diviakov: ${r.wb}\nNáklady (ilustratívne): ${eur(r.cost)}\n\n${db?'Výsledok sa odosiela učiteľovi…':'Výsledok sa nedá odoslať automaticky.'} Ak sa odoslanie nepodarí, skopírujte tento kód a pošlite ho učiteľovi:\n\n${code}`;
-  $('#dlg').showModal();SFX.end();render();submit(r,code)}
+function finishAsg(){if(!S.asg||S.asg.ended)return;stop();
+  /* nevyriešené udalosti sa počítajú ako vynechané */
+  openIncs().forEach(i=>{const mx=OPT[i.k].filter(x=>x[1]).length;S.score.max+=mx;i.done=true;S.dec.push({d:S.day,k:i.k,j:i.j,ch:[],ok:0,bad:0,miss:mx,pts:0,max:mx});(S.crit=S.crit||[]).push({d:S.day,t:'Nevyriešená udalosť: '+INC_T[i.k]})});
+  S.asg.ended=1;const r=result();const code='AMOV.'+enc(r);
+  $('#dlg h2').textContent=r.exam?'Výsledok zápočtu':'Výsledok úlohy';
+  $('#docTxt').textContent=(r.exam?`ZÁPOČET: ${r.pass?'SPLNENÝ':'NESPLNENÝ'}\n(potrebné ${r.thr} %${S.asg.critFail?', bez kritických chýb':''})\n\n`:'')+
+    `${r.title}\nŠtudent: ${r.name}${r.sid?' ('+r.sid+')':''}\n\nRozhodnutia: ${r.p} / ${r.max} bodov (${r.pct} %), ${r.ndec} rozhodnutí, ${r.bad} nesprávnych krokov, ${r.miss} vynechaných správnych krokov.\n`+
+    (r.crit.length?`Kritické chyby (${r.crit.length}):\n${r.crit.map(x=>'  • '+x).join('\n')}\n`:'Kritické chyby: žiadne\n')+
+    `Potvrdené ohniská: ${r.ob} · infikované chovy spolu (skutočnosť): ${r.inf}\nUsmrtené ošípané: ${fmt(r.pigs)} · nálezy u diviakov: ${r.wb}\nNáklady (ilustratívne): ${eur(r.cost)}\n\n${db?'Výsledok sa odosiela učiteľovi…':'Výsledok sa nedá odoslať automaticky.'} Ak sa odoslanie nepodarí, skopírujte tento kód a pošlite ho učiteľovi:\n\n${code}`;
+  $('#dlg').showModal();if(r.exam&&!r.pass)SFX.bad();else SFX.end();render();submit(r,code)}
 async function submit(r,code){const note=t=>{$('#docTxt').textContent=$('#docTxt').textContent.replace(/Výsledok sa odosiela učiteľovi…|Výsledok sa nedá odoslať automaticky\./,t)};
-  if(!db||!uid)return note('Výsledok sa nedá odoslať automaticky.');
-  try{const ref=db.doc('submissions/'+uid);const cur=await ref.get();const res=Object.assign({},cur.exists?(cur.data().results||{}):{});res[r.aid]=r;await ref.set({name:r.name,results:res});note('Výsledok bol odoslaný učiteľovi.')}
-  catch(e){note('Automatické odoslanie nie je pre váš účet povolené.')}}
+  if(!db||!uid){LS.set('amo-res-'+r.aid,JSON.stringify(r));return note('Výsledok sa nedá odoslať automaticky.')}
+  note(await saveMine(r)?'Výsledok bol odoslaný učiteľovi.':'Automatické odoslanie nie je pre váš účet povolené.')}
 $('#asgEnd').onclick=()=>finishAsg();
 
 /* študentský panel */
 function stuView(){const box=$('#stuBox');if(!box)return;
-  const list=ASG.filter(a=>a.active!==false);
-  $('#stuList').innerHTML=list.length?list.map(a=>`<div class="card"><h2>${esc(a.title)}</h2><p class="small">${esc(a.note||'')}</p><p class="small mut">${esc(areaName(a.area))} · ${a.days} dní · zavlečenia: ${(a.events||[]).length}</p><button class="pri" data-asg="${esc(a.id)}">Začať úlohu</button></div>`).join('')
-    :`<p class="small mut">${db?'Učiteľ zatiaľ nezverejnil žiadnu úlohu.':'Úlohu spustíte z kódu, ktorý vám poslal učiteľ (nižšie).'}</p>`}
+  const ex=ASG.filter(a=>a.exam&&a.active!==false),list=ASG.filter(a=>!a.exam&&a.active!==false);
+  $('#exList').innerHTML=ex.length?'<h3>Zápočty</h3>'+ex.map(a=>{const w=exWindow(a);return`<div class="card" style="border-color:var(--grn);border-width:2px"><h2>${esc(a.title)}</h2><p class="small">${esc(a.note||'')}</p>
+    <p class="small mut">${esc(areaName(a.area))} · ${a.days} dní · potrebné ${a.thr||70} %${a.from||a.to?` · ${a.from?'od '+esc(fmtDT(a.from)):''} ${a.to?'do '+esc(fmtDT(a.to)):''}`:''}</p>
+    ${w==='otvorene'?`<button class="pri" data-asg="${esc(a.id)}">Začať zápočet</button>`:`<p class="small"><b>${w==='pred'?'Zatiaľ neotvorený':'Uzavretý'}</b></p>`}</div>`}).join(''):'';
+  $('#stuList').innerHTML=list.length?'<h3>Cvičné úlohy</h3>'+list.map(a=>`<div class="card"><h2>${esc(a.title)}</h2><p class="small">${esc(a.note||'')}</p><p class="small mut">${esc(areaName(a.area))} · ${a.days} dní · udalosti: ${(a.events||[]).length}</p><button class="pri" data-asg="${esc(a.id)}">Začať úlohu</button></div>`).join('')
+    :(ex.length?'':`<p class="small mut">${db?'Učiteľ zatiaľ nezverejnil žiadnu úlohu.':'Úlohu spustíte z kódu, ktorý vám poslal učiteľ (nižšie).'}</p>`)}
 function asgFromCode(t){t=t.trim();if(!t.startsWith('AMOU.'))throw 0;const a=dec(t.slice(5));a.id=a.id||('k'+hashS(t));return a}
 
 /* učiteľský panel */
-const EVT={farm:'skryté zavlečenie do komerčného chovu',farmD:'skryté zavlečenie do drobnochovu',sus:'hlásené podozrenie v náhodnom chove',wb:'nález AMO u diviaka'};
-let evRows=[{day:0,type:'farm'}];
-function evRowsView(){$('#evRows').innerHTML=evRows.map((e,i)=>`<div class="row"><label class="fld" style="flex:0 0 90px"><span>Deň</span><input type="number" min="0" value="${e.day}" data-evd="${i}"></label><label class="fld"><span>Udalosť</span><select data-evt="${i}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.type?'selected':''}>${v}</option>`).join('')}</select></label><button data-evx="${i}" aria-label="Odstrániť">×</button></div>`).join('')}
-function newAsgObj(){const ev=evRows.map((e,i)=>({id:'e'+i+'-'+Date.now().toString(36),day:Math.max(0,+e.day||0),type:e.type}));
-  return{title:$('#aTitle').value.trim()||'Úloha AMO',note:$('#aNote').value.trim(),area:$('#area').value,nF:+$('#nF').value||150,pD:+$('#pD').value,pV:+$('#pV').value,seed:+$('#seed').value||1,days:Math.max(14,+$('#aDays').value||60),same:$('#aSame').checked,events:ev,active:true,created:new Date().toISOString()}}
-function resRows(aid){const rows=[];SUBS.forEach(s=>{const r=(s.results||{})[aid];if(r)rows.push(r)});CODES.forEach(r=>{if(r.aid===aid&&!rows.some(x=>x.name===r.name&&x.at===r.at))rows.push(r)});return rows.sort((a,b)=>b.pct-a.pct)}
+const EVT={farm:'skryté zavlečenie do náhodného komerčného chovu',farmD:'skryté zavlečenie do náhodného drobnochovu',sus:'hlásené podozrenie v náhodnom chove',wb:'nález AMO u diviaka na náhodnom mieste'};
+let evRows=[{day:0,type:'farm'}],ucModel=false;
+function evDesc(e){if(e.type==='farmAt'){const g=F[e.j];return`${e.how==='sus'?'hlásené podozrenie':'skryté zavlečenie'}: ${g?g.name+', '+g.obec:'chov č. '+e.j}`}
+  if(e.type==='wbAt'){let nm='',b=1e9;OBCE.forEach(o=>{const d=Math.hypot(o.x-e.x,o.y-e.y);if(d<b){b=d;nm=o.n}});return`nález AMO u diviaka pri obci ${nm}`}return EVT[e.type]||''}
+function evRowsView(){$('#evRows').innerHTML=evRows.map((e,i)=>`<div class="row"><label class="fld" style="flex:0 0 90px"><span>Deň</span><input type="number" min="0" value="${e.day}" data-evd="${i}"></label>`+
+  (EVT[e.type]?`<label class="fld"><span>Udalosť</span><select data-evt="${i}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.type?'selected':''}>${v}</option>`).join('')}</select></label>`:`<div class="fld"><span>Vymodelovaná udalosť</span><b style="font-weight:600">${esc(evDesc(e))}</b></div>`)+
+  `<button data-evx="${i}" aria-label="Odstrániť">×</button></div>`).join('')||'<p class="small mut">Žiadne udalosti.</p>';if(S)drawFarms()}
+function newAsgObj(){const G=GENP||{area:$('#area').value,nF:+$('#nF').value||150,pD:+$('#pD').value,pV:+$('#pV').value,seed:+$('#seed').value||1};const exam=$('#aKind').value==='exam';
+  const ev=evRows.map((e,i)=>Object.assign({},e,{id:'e'+i+'-'+Date.now().toString(36),day:Math.max(0,+e.day||0)}));
+  return{title:$('#aTitle').value.trim()||'Úloha AMO',note:$('#aNote').value.trim(),area:G.area,nF:G.nF,pD:G.pD,pV:G.pV,seed:G.seed,days:Math.max(14,+$('#aDays').value||60),same:exam||$('#aSame').checked,events:ev,active:true,created:new Date().toISOString(),
+    exam,thr:exam?Math.min(100,Math.max(0,+$('#aThr').value||70)):null,critFail:exam?$('#aCrit').checked:null,from:exam&&$('#aFrom').value?new Date($('#aFrom').value).toISOString():null,to:exam&&$('#aTo').value?new Date($('#aTo').value).toISOString():null,retry:[]}}
+function resRows(aid){const rows=[];SUBS.forEach(s=>{const r=(s.results||{})[aid];if(r)rows.push(r)});CODES.forEach(r=>{if(r.aid===aid&&!rows.some(x=>x.name===r.name&&x.at===r.at))rows.push(r)});return rows.sort((a,b)=>String(a.name).localeCompare(String(b.name),'sk'))}
+function resTSV(a){const rows=resRows(a.id);const head=['Meno','ID','Stav',a.exam?'Zápočet':'','Body','Max','%','Kritické chyby','Pokus','Ohniská','Usmrtené ks','Náklady €','Odovzdané'].filter(x=>x!=='');
+  return[head.join('\t')].concat(rows.map(r=>[r.name||'',r.sid||'',r.status||'odovzdaný'].concat(a.exam?[r.status==='rozpracovaný'?'':(r.pass?'splnil':'nesplnil')]:[]).concat([r.p??'',r.max??'',r.pct??'',(r.crit||[]).length,r.attempt||1,r.ob??'',r.pigs??'',r.cost??'',r.at?fmtDT(r.at):'']).join('\t'))).join('\n')}
 function ucView(){const box=$('#ucList');if(!box)return;
-  box.innerHTML=ASG.length?ASG.map(a=>{const rows=resRows(a.id);return`<div class="card"><h2>${esc(a.title)}</h2>
-   <p class="small mut">${esc(areaName(a.area))} · ${a.nF} chovov · ${a.days} dní · ${a.same?'rovnaký scenár pre všetkých':'iný scenár pre každého'} · ${a.active===false?'<b>uzavretá</b>':'aktívna'}</p>
-   <p class="small">Udalosti: ${(a.events||[]).map(e=>`${e.day===-1?'hneď':'deň '+e.day}: ${EVT[e.type]||''}`).map(esc).join('; ')||'—'}</p>
-   ${db?'':'<!--'}<div class="row"><select data-addt="${esc(a.id)}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button data-add="${esc(a.id)}">Pridať teraz všetkým</button></div>${db?'':'-->'}
+  box.innerHTML=ASG.length?ASG.map(a=>{const rows=resRows(a.id);const nPass=rows.filter(r=>r.pass).length;return`<div class="card"${a.exam?' style="border-color:var(--grn);border-width:2px"':''}><h2>${a.exam?'Zápočet: ':''}${esc(a.title)}</h2>
+   <p class="small mut">${esc(areaName(a.area))} · ${a.nF} chovov · ${a.days} dní · ${a.exam?`prah ${a.thr} %${a.critFail?', kritická chyba = nesplnené':''}${a.from?' · od '+esc(fmtDT(a.from)):''}${a.to?' · do '+esc(fmtDT(a.to)):''}`:(a.same?'rovnaký scenár pre všetkých':'iný scenár pre každého')} · ${a.active===false?'<b>uzavretá</b>':'aktívna'}</p>
+   <p class="small">Udalosti: ${(a.events||[]).map(e=>`${e.day===-1?'hneď':'deň '+e.day}: ${evDescA(a,e)}`).map(esc).join('; ')||'—'}</p>
+   ${db&&!a.exam?`<div class="row"><select data-addt="${esc(a.id)}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button data-add="${esc(a.id)}">Pridať teraz všetkým</button></div>`:''}
    <div class="row"><button data-try="${esc(a.id)}">Vyskúšať ako študent</button><button data-code="${esc(a.id)}">Kód úlohy</button><button data-act="${esc(a.id)}">${a.active===false?'Znovu otvoriť':'Uzavrieť'}</button></div>
-   <h3>Výsledky (${rows.length})</h3>${rows.length?`<table class="stack"><thead><tr><th>Študent</th><th class="n">Body</th><th class="n">Ohniská</th><th class="n">Usmrtené ks</th><th class="n">Náklady</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name||'?')}</td><td class="n">${r.p}/${r.max} (${r.pct} %)</td><td class="n">${r.ob}</td><td class="n">${fmt(r.pigs)}</td><td class="n">${eur(r.cost)}</td></tr>`).join('')}</tbody></table>`:'<p class="small mut">Zatiaľ nikto neodovzdal.</p>'}</div>`}).join('')
+   <h3>Výsledky (${rows.length}${a.exam?`, splnilo ${nPass}`:''})</h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Študent</th><th>ID</th>${a.exam?'<th>Zápočet</th>':''}<th class="n">Body</th><th class="n">Krit.</th><th class="n">Ohniská</th><th class="n">Odovzdané</th>${a.exam&&db?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name||'?')}</td><td>${esc(r.sid||'')}</td>${a.exam?`<td>${r.status==='rozpracovaný'?'<span class="mut">rozpracovaný</span>':r.pass?'<span class="pass">splnil</span>':'<span class="fail">nesplnil</span>'}</td>`:''}<td class="n">${r.status==='rozpracovaný'?'—':`${r.p}/${r.max} (${r.pct} %)`}</td><td class="n" title="${esc((r.crit||[]).join('; '))}">${(r.crit||[]).length}</td><td class="n">${r.ob??'—'}</td><td class="n">${r.at?esc(fmtDT(r.at)):''}${(r.attempt||1)>1?' · '+r.attempt+'. pokus':''}</td>${a.exam&&db?`<td>${r.uid?`<button data-retry="${esc(a.id)}" data-u="${esc(r.uid)}">Nový pokus</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table></div>
+   <div class="row"><button data-tsv="${esc(a.id)}">Kopírovať tabuľku (Excel)</button></div>${rows.some(r=>(r.crit||[]).length)?`<details><summary class="small">Kritické chyby podrobne</summary>${rows.filter(r=>(r.crit||[]).length).map(r=>`<p class="small"><b>${esc(r.name)}</b>: ${esc(r.crit.join('; '))}</p>`).join('')}</details>`:''}`:'<p class="small mut">Zatiaľ nikto neodovzdal.</p>'}</div>`}).join('')
    :`<p class="small mut">${db?'Zatiaľ žiadne zverejnené úlohy.':'Databáza nie je dostupná. Úlohy môžete rozdávať ako kód.'}</p>`}
+function evDescA(a,e){if(e.type==='farmAt'||e.type==='wbAt'){if(GENP&&GENP.seed===a.seed&&GENP.area===a.area&&GENP.nF===a.nF)return evDesc(e);return e.type==='farmAt'?(e.how==='sus'?'hlásené podozrenie vo vybranom chove':'skryté zavlečenie do vybraného chovu'):'nález u diviaka na vybranom mieste'}return EVT[e.type]||''}
 function ucInit(){$('#p-ucitel').innerHTML=`<h3>Nová úloha pre študentov</h3>
   <p class="small">Úloha použije aktuálnu oblasť a nastavenie chovov zo záložky Scenár (<b id="ucArea"></b>).</p>
   <div class="fld"><span>Názov</span><input id="aTitle" value="AMO – zásah v okrese" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px"></div>
   <div class="fld"><span>Pokyny pre študentov</span><textarea id="aNote" rows="3" style="font:inherit;font-size:15px;border:1px solid var(--line);padding:8px">Ste úradný veterinárny lekár RVPS. Riaďte zásah podľa platnej legislatívy a zabráňte šíreniu nákazy.</textarea></div>
-  <div class="row"><label class="fld"><span>Trvanie (dni simulácie)</span><input type="number" id="aDays" value="60" min="14"></label><label class="chk" style="border:0;flex:1 1 160px"><input type="checkbox" id="aSame" checked><b>Rovnaký scenár pre všetkých</b><small>Inak má každý študent iné náhodné chovy a zavlečenia.</small></label></div>
-  <h3>Udalosti</h3><div id="evRows"></div><button id="evAdd">+ Pridať udalosť</button>
+  <div class="fld"><span>Typ</span><select id="aKind"><option value="task">Cvičná úloha</option><option value="exam">Zápočet (jeden pokus, hodnotenie splnil / nesplnil)</option></select></div>
+  <div class="row"><label class="fld"><span>Trvanie (dni simulácie)</span><input type="number" id="aDays" value="60" min="14"></label><label class="chk" id="aSameW" style="border:0;flex:1 1 160px"><input type="checkbox" id="aSame" checked><b>Rovnaký scenár pre všetkých</b><small>Inak má každý študent iné náhodné chovy a zavlečenia.</small></label></div>
+  <div id="exF" hidden>
+    <div class="row"><label class="fld"><span>Potrebné na splnenie (%)</span><input type="number" id="aThr" value="70" min="0" max="100"></label>
+    <label class="chk" style="border:0;flex:1 1 180px"><input type="checkbox" id="aCrit" checked><b>Kritická chyba = nesplnené</b><small>Neodobraté vzorky, nenariadené usmrtenie, nevymedzené pásma, vakcinácia, zakopanie kadáverov a pod.</small></label></div>
+    <div class="row"><label class="fld"><span>Sprístupnený od</span><input type="datetime-local" id="aFrom" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:15px"></label><label class="fld"><span>do</span><input type="datetime-local" id="aTo" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:15px"></label></div>
+  </div>
+  <h3>Udalosti</h3>
+  <div class="card" style="border-color:var(--line)"><b>Modelovanie na mape</b><p class="small">Zapnite modelovanie a kliknite na <b>chov</b> = ohnisko v ňom, alebo <b>mimo chovu</b> = nález AMO u diviaka. Deň a spôsob nastavte vopred.</p>
+    <div class="row"><label class="fld" style="flex:0 0 90px"><span>Deň</span><input type="number" id="mDay" value="0" min="0"></label><label class="fld"><span>Ohnisko v chove ako</span><select id="mHow"><option value="hidden">skryté zavlečenie (študent ho musí odhaliť)</option><option value="sus">hlásené podozrenie (hneď udalosť)</option></select></label></div>
+    <button id="mToggle">Zapnúť modelovanie na mape</button></div>
+  <div id="evRows"></div><button id="evAdd">+ Pridať náhodnú udalosť</button>
   <div class="row" style="margin-top:14px"><button class="pri" id="aPub">${db?'Zverejniť študentom':'Uložiť a zobraziť kód úlohy'}</button>${db?'<button id="aCode">Iba kód úlohy</button>':''}</div>
   ${db?'':'<p class="small mut">Úlohy a výsledky sa ukladajú v tomto prehliadači. Študentom rozošlite kód úlohy, oni vám pošlú kód výsledku.</p>'}
   <div class="warn" id="ucMsg"></div>
@@ -911,13 +987,17 @@ function ucInit(){$('#p-ucitel').innerHTML=`<h3>Nová úloha pre študentov</h3>
   <textarea id="resIn" rows="3" style="width:100%;font:13px monospace;border:1px solid var(--line);padding:8px"></textarea><button id="resAdd">Pridať výsledky</button>
   ${BACKEND==='fb'?'<p style="margin-top:16px"><button id="fbOut">Odhlásiť učiteľa</button></p>':''}
   ${BACKEND==='fb'?'<!--':''}<details style="margin-top:16px"><summary><b>Zmena hesla učiteľa</b></summary><p class="small">Zadajte nové heslo. Vygenerovaný riadok vložte do súboru index.html namiesto riadku, ktorý začína <code>const UCITEL_HASH</code>.</p><input id="pwNew" type="password" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px"> <button id="pwGen">Vygenerovať</button><pre id="pwOut" class="small" style="white-space:pre-wrap"></pre></details>${BACKEND==='fb'?'-->':''}`;
-  evRowsView();ucView();$('#ucArea').textContent=areaName($('#area').value)+', '+$('#nF').value+' chovov, seed '+$('#seed').value;
+  evRowsView();ucView();$('#ucArea').textContent=GENP?areaName(GENP.area)+', '+GENP.nF+' chovov, seed '+GENP.seed:'';
+  $('#aKind').onchange=()=>{const ex=$('#aKind').value==='exam';$('#exF').hidden=!ex;$('#aSameW').hidden=ex;if(ex&&$('#aTitle').value==='AMO – zásah v okrese')$('#aTitle').value='Zápočet – AMO';if(ex&&!$('#aFrom').value){const d=new Date();d.setMinutes(0,0,0);const p=x=>String(x).padStart(2,'0');const f=d=>`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;$('#aFrom').value=f(d);d.setDate(d.getDate()+7);$('#aTo').value=f(d)}};
   $('#p-ucitel').addEventListener('input',e=>{const t=e.target;if(t.dataset.evd!=null)evRows[+t.dataset.evd].day=+t.value;if(t.dataset.evt!=null)evRows[+t.dataset.evt].type=t.value});
   $('#p-ucitel').addEventListener('change',e=>{const t=e.target;if(t.dataset.evt!=null)evRows[+t.dataset.evt].type=t.value});
   $('#p-ucitel').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const msg=x=>$('#ucMsg').textContent=x;
     if(t.id==='fbOut'){await fbAuth.signOut();canEd=false;db=null;unsubs.forEach(f=>f());unsubs=[];location.reload();return}
     if(t.id==='pwGen'){$('#pwOut').textContent=`const UCITEL_HASH='${hashS('amo:'+$('#pwNew').value).toString(36)}';`}
     if(t.id==='evAdd'){evRows.push({day:14,type:'wb'});evRowsView()}
+    if(t.id==='mToggle'){ucModel=!ucModel;t.textContent=ucModel?'Vypnúť modelovanie na mape':'Zapnúť modelovanie na mape';t.classList.toggle('pri',ucModel);$('#hint').textContent=ucModel?'Modelovanie: kliknite na chov (ohnisko) alebo mimo chovu (nález u diviaka).':'';drawFarms()}
+    if(t.dataset.tsv){const a=ASG.find(x=>x.id===t.dataset.tsv);try{await navigator.clipboard.writeText(resTSV(a));msg('Tabuľka je skopírovaná. Vložte ju do Excelu (Ctrl+V).')}catch(err){$('#dlg h2').textContent='Výsledky';$('#docTxt').textContent=resTSV(a);$('#dlg').showModal()}}
+    if(t.dataset.retry&&db){const a=ASG.find(x=>x.id===t.dataset.retry);try{await db.doc('assignments/'+a.id).update({retry:[...(a.retry||[]),t.dataset.u]});msg('Študentovi bol povolený nový pokus.')}catch(err){msg('Nepodarilo sa: '+(err&&err.code||''))}}
     if(t.dataset.evx!=null){evRows.splice(+t.dataset.evx,1);evRowsView()}
     if(t.id==='aCode'){const a=newAsgObj();a.id='k'+Date.now().toString(36);showCode('Kód úlohy',a)}
     if(t.id==='aPub'&&!db){const a=newAsgObj();a.id='k'+Date.now().toString(36);ASG.unshift(a);lsW('amo-asg',ASG);ucView();showCode('Kód úlohy',a);return}
@@ -1031,9 +1111,12 @@ function radar(){const s=$('#radar');const K=430/435;let o='';
   s.innerHTML=o}
 const showForm=id=>{$('#lgMain').hidden=!!id;['#lgStuF','#lgUcF'].forEach(f=>$(f).hidden=f!==id);if(id)$(id).querySelector('input').focus()};
 $$('.lgBack').forEach(b=>b.onclick=()=>showForm(null));
-$('#lgStu').onclick=()=>{$('#lgName').value=$('#stName').value;showForm('#lgStuF')};
+let lgExam=false;
+$('#lgStu').onclick=()=>{lgExam=false;$('#lgIdW').hidden=true;$('#lgName').value=$('#stName').value;showForm('#lgStuF')};
+$('#lgEx').onclick=()=>{lgExam=true;$('#lgIdW').hidden=false;$('#lgName').value=$('#stName').value;$('#lgId').value=$('#stId').value;showForm('#lgStuF')};
 $('#lgUc').onclick=async()=>{await Promise.race([dbReady,new Promise(r=>setTimeout(r,3000))]);if(canEd)return enter('ucitel');showForm('#lgUcF');if(BACKEND==='fb')$('#lgEmail').focus()};
-$('#lgStuF').onsubmit=async e=>{e.preventDefault();const n=$('#lgName').value.trim();if(!n)return;$('#stName').value=n;LS.set('amo-name',n);await fbStudent();enter('student')};
+$('#lgStuF').onsubmit=async e=>{e.preventDefault();const n=$('#lgName').value.trim();if(!n)return;if(lgExam&&!$('#lgId').value.trim()){$('#lgId').focus();return}
+  $('#stName').value=n;LS.set('amo-name',n);if(lgExam){$('#stId').value=$('#lgId').value.trim();LS.set('amo-sid',$('#stId').value)}await fbStudent();enter('student');if(lgExam&&$('#exList'))$('#exList').scrollIntoView({block:'start'})};
 $('#lgUcF').onsubmit=async e=>{e.preventDefault();const err=x=>{$('#lgErr').textContent=x;SFX.bad()};
   if(BACKEND==='fb'){try{const ok=await fbTeacher($('#lgEmail').value.trim(),$('#lgPw').value);$('#lgPw').value='';if(!ok)return err('Tento účet nemá oprávnenie učiteľa.');$('#lgErr').textContent='';enter('ucitel')}catch(x){err('Nesprávny e-mail alebo heslo.')}return}
   if(hashS('amo:'+$('#lgPw').value).toString(36)===UCITEL_HASH){$('#lgPw').value='';$('#lgErr').textContent='';enter('ucitel')}else err('Nesprávne heslo.')};
@@ -1046,7 +1129,10 @@ $('#toLanding').onclick=()=>{stop();SFX.ping();$('#landing').hidden=false;docume
 document.body.style.overflow='hidden';
 
 $$('img.logo').forEach(im=>{const gone=()=>im.remove();if(im.complete&&!im.naturalWidth)gone();else im.addEventListener('error',gone)});
-radar();sndUI();drawBase();upd();radii();syncMode();$('#stName').value=LS.get('amo-name')||'';$('#stName').oninput=()=>LS.set('amo-name',$('#stName').value);if(matchMedia('(max-width:600px)').matches)$('.legend').open=false;
+radar();sndUI();drawBase();upd();radii();syncMode();$('#stName').value=LS.get('amo-name')||'';$('#stName').oninput=()=>LS.set('amo-name',$('#stName').value);
+$('#stId').value=LS.get('amo-sid')||'';$('#stId').oninput=()=>LS.set('amo-sid',$('#stId').value);
+function applyTheme(v){const r=document.documentElement;if(v==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',v);$('#theme').value=v;LS.set('amo-theme',v);if(S)render()}
+applyTheme(LS.get('amo-theme')||'light');$('#theme').onchange=()=>applyTheme($('#theme').value);if(matchMedia('(max-width:600px)').matches)$('.legend').open=false;
 requestAnimationFrame(()=>{setVB();doGen();initDb()});
 const mapRO=new ResizeObserver(()=>{setVB()});mapRO.observe($('#mapw'));
 }
