@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Epizootologický program AMO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+/* VOICE: clinical, calm control room of a veterinary crisis staff
+   IDEA: the official outbreak situation map pinned on the wall of the RVPS crisis room
+   PICTURE: the map of Slovakia itself, kraje and okresy, farms, red/amber zones
+   COLOUR and TYPE: white paper, black ink, signal red for outbreak, amber for surveillance, boar brown; Archivo
+   LAYOUT: header with clock + controls; map left, case file panel right; curve, register and log below */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111315);--ink:light-dark(#16181a,#eceeef);--mut:light-dark(#5d656c,#9aa3aa);--line:light-dark(#d9dde0,#2c3135);--soft:light-dark(#f3f4f5,#1a1d20);--red:#c8102e;--amb:#d98b00;--wb:#8a5a2b;--farm:light-dark(#3d4a56,#a9b6c2);--land:light-dark(#fbfbfa,#171a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-stretch:112%;margin:0;line-height:1.1}
+button,select,input{font:inherit;color:inherit}
+button{min-height:40px;padding:0 14px;border:1px solid var(--ink);background:var(--bg);border-radius:3px;cursor:pointer;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+select,input[type=number]{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:3px;padding:0 8px;font-size:16px}
+.mut{color:var(--mut)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#landing{position:fixed;inset:0;z-index:50;background:#0b0e11;color:#e7eaec;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:clamp(20px,4vw,64px);padding:clamp(24px,5vw,72px) max(5vw,20px);border-top:6px solid var(--red)}
+#landing[hidden],#lgEmailW[hidden]{display:none!important}
+@media(max-width:860px){#landing{grid-template-columns:minmax(0,1fr);align-content:start}}
+.lg-k{font-size:13px;letter-spacing:.02em;color:#9aa5ad;display:flex;gap:10px;align-items:center;margin-bottom:18px}
+.lg-k i{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(200,16,46,.25);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+#landing h1{font-size:clamp(36px,5.2vw,64px);font-weight:800;font-stretch:118%;line-height:1.02;letter-spacing:-.01em;text-wrap:balance}
+#landing h1 span{color:var(--red)}
+.lg-sub{font-size:17px;color:#b9c2c8;max-width:34em;margin:18px 0 28px}
+.lg-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px}
+.lg-btns button{min-height:76px;text-align:left;padding:12px 18px;background:#141a1f;border:1px solid #2c363e;color:#e7eaec;font-size:20px;font-weight:800;font-stretch:112%;border-radius:2px}
+.lg-btns button small{display:block;font-size:13px;font-weight:500;color:#9aa5ad;font-stretch:100%;margin-top:2px}
+.lg-btns button:hover{border-color:var(--red)}
+.lg-btns button.pri{background:var(--red);border-color:var(--red);color:#fff}.lg-btns button.pri small{color:#ffd9de}
+.lg-form{max-width:520px;display:grid;gap:10px}
+.lg-form[hidden]{display:none}
+.lg-form input{min-height:48px;background:#141a1f;border:1px solid #2c363e;color:#e7eaec;padding:0 12px;font-size:17px;border-radius:2px}
+.lg-form .row{margin:0}.lg-form button{min-height:48px;background:#141a1f;color:#e7eaec;border-color:#2c363e}.lg-form button.pri{background:var(--red);border-color:var(--red);color:#fff}
+.lg-err{color:#ff8a98;font-size:14px;min-height:20px}
+.lg-meta{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:6px 28px;margin-top:34px;font-size:12px;color:#7f8a92;border-top:1px solid #222b32;padding-top:14px;max-width:520px}
+.lg-meta b{display:block;font-size:20px;color:#e7eaec;font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums}
+.lg-snd{position:absolute;top:14px;right:max(2vw,14px);display:flex;gap:8px}.lg-snd button{min-height:34px;padding:0 10px;font-size:13px;background:#141a1f;color:#9aa5ad;border:1px solid #2c363e}
+.radar{position:relative;width:min(100%,640px);aspect-ratio:1;justify-self:center}
+.radar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sweep{transform-origin:0 0;animation:sweep 5.5s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.blip{animation:ping 2.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ping{0%{opacity:.9;transform:scale(.4)}80%,100%{opacity:0;transform:scale(2.6)}}
+</style>
+<div id="landing" role="dialog" aria-label="Úvod">
+  <div class="lg-snd"><button class="sMus">Hudba</button><button class="sFx">Efekty</button></div>
+  <div>
+    <div class="lg-k"><i></i>Monitorovanie nákazovej situácie · Slovenská republika</div>
+    <h1>Epizootologický program <span>AMO</span></h1>
+    <p class="lg-sub">Simulácia výskytu a tlmenia afrického moru ošípaných. Ohniská, pásma, epizootologické šetrenie a opatrenia podľa platnej legislatívy EÚ a SR.</p>
+    <div class="lg-btns" id="lgMain">
+      <button class="pri" id="lgStu">Študent<small>Riešiť pridelenú úlohu</small></button>
+      <button id="lgUc">Učiteľ<small>Zadávať úlohy a hodnotiť</small></button>
+    </div>
+    <form class="lg-form" id="lgStuF" hidden>
+      <label class="small" for="lgName" style="color:#9aa5ad">Meno a priezvisko</label>
+      <input id="lgName" autocomplete="name" required>
+      <div class="row"><button type="submit" class="pri">Pokračovať</button><button type="button" class="lgBack">Späť</button></div>
+    </form>
+    <form class="lg-form" id="lgUcF" hidden>
+      <div id="lgEmailW" hidden style="display:grid;gap:10px"><label class="small" for="lgEmail" style="color:#9aa5ad">E-mail učiteľa</label><input id="lgEmail" type="email" autocomplete="username"></div>
+      <label class="small" for="lgPw" style="color:#9aa5ad">Prístupové heslo učiteľa</label>
+      <input id="lgPw" type="password" autocomplete="current-password">
+      <div class="lg-err" id="lgErr"></div>
+      <div class="row"><button type="submit" class="pri">Prihlásiť</button><button type="button" class="lgBack">Späť</button></div>
+    </form>
+    <div class="lg-meta"><span><b id="lgOk">79</b>okresov</span><span><b>3 / 10 km</b>OP / PD</span><span><b>kat. A</b>nar. (EÚ) 2018/1882</span></div>
+  </div>
+  <div class="radar"><svg id="radar" viewBox="-230 -230 460 460" aria-hidden="true"></svg></div>
+</div>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:14px max(2vw,14px);border-top:6px solid var(--red);border-bottom:1px solid var(--line)}
+header h1{font-size:clamp(22px,2.6vw,32px);font-weight:800}
+header .sub{font-size:13px;color:var(--mut)}
+.clock{display:flex;align-items:baseline;gap:8px;margin-left:auto}
+.clock b{font-size:clamp(34px,4vw,48px);font-weight:800;font-stretch:112%;line-height:1;font-variant-numeric:tabular-nums}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl label{display:flex;gap:6px;align-items:center;font-size:14px}
+.modesel select{font-weight:700;border-color:var(--ink)}
+.asgbar{width:100%;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:3px;font-size:14px}
+.asgbar[hidden]{display:none}.asgbar b{font-size:16px}.asgbar button{min-height:34px;background:var(--bg);color:var(--ink);border-color:var(--bg)}
+</style>
+<header>
+  <div>
+    <h1>Epizootologický program AMO</h1>
+    <div class="sub">Simulácia tlmenia afrického moru ošípaných · výučbový modul <button id="toLanding" style="min-height:28px;padding:0 8px;font-size:12px;margin-left:6px">Úvod</button></div>
+  </div>
+  <div class="clock"><span class="mut">deň</span><b id="day">0</b></div>
+  <div class="ctrl" style="width:100%">
+    <label class="modesel">Režim <select id="mode"><option value="auto">Ukážka – opatrenia automaticky</option><option value="student">Študent rozhoduje sám</option></select></label>
+    <button class="pri" id="bRun">Spustiť</button>
+    <button id="b1">+1 deň</button>
+    <button id="b7">+7 dní</button>
+    <label>Rýchlosť <select id="speed"><option value="600">pomaly</option><option value="250" selected>stredne</option><option value="60">rýchlo</option></select></label>
+    <button id="bSnap" title="Uloží aktuálny stav, ku ktorému sa môžete vrátiť">Uložiť bod</button>
+    <button id="bRestore" disabled>Vrátiť k bodu</button>
+    <button id="bReset">Reset na deň 0</button>
+    <label title="Ukáže aj infekcie, ktoré úrady ešte neodhalili"><input type="checkbox" id="truth"> Skutočný stav (aj neodhalené)</label>
+    <button class="sMus" aria-pressed="true">Hudba</button><button class="sFx" aria-pressed="true">Efekty</button>
+  </div>
+  <div class="asgbar" id="asgbar" hidden><span>Úloha: <b id="asgT"></b></span><span id="asgD"></span><span id="asgS"></span><button id="asgOpen">Otvorené rozhodnutia</button><button id="asgEnd">Ukončiť a odovzdať</button></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px solid var(--line)}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.mapw{position:relative;height:min(72vh,680px);min-height:380px;background:var(--soft);overflow:hidden;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none}
+#map.wbmode{cursor:crosshair}
+.okr{fill:var(--land);stroke:var(--line);stroke-width:.7;vector-effect:non-scaling-stroke}
+.okr.sel{fill:light-dark(#eef1f3,#1f2428)}
+.kraj{fill:none;stroke:var(--mut);stroke-width:1.6;vector-effect:non-scaling-stroke;pointer-events:none}
+.lbl{fill:var(--mut);pointer-events:none;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
+.lbl.k{fill:var(--ink);font-weight:800;font-stretch:112%}
+.pz{fill:rgba(200,16,46,.13);stroke:var(--red);stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.sz{fill:rgba(217,139,0,.09);stroke:var(--amb);stroke-width:1.4;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.pz.end{fill:none;stroke-opacity:.35}
+.f{stroke:var(--bg);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer}
+.wbx{stroke:var(--wb);stroke-width:1.8;vector-effect:non-scaling-stroke;pointer-events:none}
+.selring{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.mapbar{position:absolute;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+.mapbar button{min-height:36px;padding:0 10px;background:var(--bg);font-size:14px}
+.mapbar button.on{background:var(--wb);border-color:var(--wb);color:#fff}
+.legend{position:absolute;left:10px;bottom:10px;background:var(--bg);border:1px solid var(--line);padding:6px 10px;font-size:12px;max-width:calc(100% - 20px)}.legend summary{cursor:pointer;min-height:24px}.lg{display:grid;gap:3px;margin-top:4px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.hint{position:absolute;right:10px;bottom:10px;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:3px;max-width:60%}
+.hint:empty{display:none}
+</style>
+<main>
+  <div class="mapw" id="mapw">
+    <svg id="map" role="img" aria-label="Mapa Slovenska s krajmi, okresmi, chovmi ošípaných a pásmami">
+      <g id="gOkr"></g><g id="gKraj"></g><g id="gZone"></g><g id="gWb"></g><g id="gFarm"></g><g id="gSel"></g><g id="gLbl"></g>
+    </svg>
+    <div class="mapbar">
+      <button id="zIn" aria-label="Priblížiť">+</button><button id="zOut" aria-label="Oddialiť">−</button><button id="zFit">Celá oblasť</button>
+      <button id="mWb" title="Kliknutím do mapy pridáte pozitívny nález u diviaka">Nález u diviaka</button>
+    </div>
+    <details class="legend" open><summary><b>Legenda</b></summary><div class="lg">
+      <span><i style="background:var(--farm)"></i>chov ošípaných (veľkosť = typ)</span>
+      <span><i style="background:var(--amb)"></i>podozrenie</span>
+      <span><i style="background:var(--red)"></i>potvrdené ohnisko</span>
+      <span><i style="background:var(--ink);box-shadow:inset 0 0 0 2px var(--red)"></i>usmrtený chov</span>
+      <span><i style="background:none;border:2px solid var(--red)"></i>ochranné pásmo · <i style="background:none;border:2px dashed var(--amb)"></i>pásmo dohľadu</span>
+      <span><b style="color:var(--wb)">×</b>&nbsp; AMO u diviaka</span>
+      <span id="lgTruth" hidden><i style="background:none;border:2px solid #e05a00"></i>neodhalená infekcia</span>
+    </div></details>
+    <div class="hint" id="hint"></div>
+  </div>
+  <style>
+  aside{border-left:1px solid var(--line);display:flex;flex-direction:column;max-height:min(72vh,680px);min-height:380px}
+  @media(max-width:980px){aside{max-height:none;border-left:0;border-top:1px solid var(--line)}}
+  .tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);flex:none}
+  .tabs button{border:0;padding:0 10px;font-size:14px;border-bottom:3px solid transparent;border-radius:0;background:none;flex:none;font-weight:600;color:var(--mut)}
+  .tabs button[aria-selected=true]{border-bottom-color:var(--red);color:var(--ink)}
+  .pane{padding:14px 16px;overflow-y:auto;flex:1}
+  .pane[hidden]{display:none}
+  .pane h3{font-size:17px;margin:14px 0 6px}.pane h3:first-child{margin-top:0}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  .row label{flex:1 1 140px}
+  .fld{display:grid;gap:4px;margin:8px 0}
+  .fld>span{font-size:13px;color:var(--mut)}
+  input[type=range]{width:100%;accent-color:var(--red);min-height:28px}
+  .chk{display:grid;grid-template-columns:22px 1fr;gap:2px 8px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+  .chk input{width:18px;height:18px;margin-top:3px;accent-color:var(--red)}
+  .chk b{font-weight:600}.chk small{grid-column:2;color:var(--mut);font-size:13px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:2px;background:var(--red);color:#fff;margin-left:6px;vertical-align:1px}
+  .tag.opt{background:var(--soft);color:var(--mut);border:1px solid var(--line)}
+  .warn{background:light-dark(#fff4dc,#2b2210);border-left:3px solid var(--amb);padding:6px 10px;font-size:13px;margin:6px 0}
+  .warn:empty{display:none}
+  .card{border:1px solid var(--ink);padding:12px;margin:-2px 0 12px;background:var(--bg)}
+  .card h2{font-size:18px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:14px;margin:8px 0}
+  .kv dt{color:var(--mut)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
+  .pane table{width:100%;border-collapse:collapse;font-size:13px}
+  .pane th,.pane td{text-align:left;padding:5px 6px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .pane td.n,.pane th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .prog{height:6px;background:var(--soft);margin:8px 0}.prog div{height:100%;background:var(--red);width:0}
+  ol.tasks{padding-left:20px}ol.tasks li{margin-bottom:12px}
+  </style>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="scen" aria-selected="true">Scenár</button>
+      <button role="tab" data-t="opat" aria-selected="false">Opatrenia</button>
+      <button role="tab" data-t="prog" aria-selected="false">Prognóza</button>
+      <button role="tab" data-t="ulohy" aria-selected="false">Úlohy</button>
+      <button role="tab" data-t="ucitel" aria-selected="false" id="tabUc" hidden>Učiteľ</button>
+      <button role="tab" data-t="leg" aria-selected="false">Legislatíva</button>
+    </div>
+    <div class="pane" id="p-scen">
+      <div id="detail"></div>
+      <h3>1. Oblasť a fiktívne chovy</h3>
+      <div class="fld"><span>Oblasť (kraj alebo okres)</span><select id="area"></select></div>
+      <div class="row">
+        <label class="fld"><span>Počet chovov</span><input type="number" id="nF" min="20" max="2500" value="150"></label>
+        <label class="fld"><span>Seed (rovnaký = rovnaký scenár)</span><input type="number" id="seed" value="2026"></label>
+      </div>
+      <div class="fld"><span>Drobnochovy (1–12 ks, pre vlastnú spotrebu): <b id="vD">70</b> %</span><input type="range" id="pD" min="0" max="95" value="70"></div>
+      <div class="fld"><span>Veľkochovy (800–6000 ks): <b id="vV">10</b> % · zvyšok stredné chovy (30–500 ks): <b id="vS">20</b> %</span><input type="range" id="pV" min="0" max="60" value="10"></div>
+      <div class="row"><button class="pri" id="bGen">Vygenerovať chovy</button></div>
+      <p class="small mut">Chovy, názvy a registračné čísla sú vymyslené. Umiestnené sú pri skutočných obciach zvolenej oblasti.</p>
+      <h3>2. Zavlečenie nákazy</h3>
+      <p class="small">Kliknite na chov v mape a v jeho karte zvoľte „Zavliecť nákazu“. Infekcia je spočiatku skrytá a chovateľ ju musí spozorovať. Prípadne:</p>
+      <div class="row"><button id="bRandPrim">Náhodné skryté zavlečenie</button><button id="bWbSeed">Ohnisko u diviakov v oblasti</button></div>
+      <details><summary><b>Parametre modelu</b> <span class="small mut">(ilustratívne, nekalibrované)</span></summary>
+        <div class="fld"><span>Lokálne šírenie medzi chovmi (nepriame kontakty): <b id="vLoc"></b></span><input type="range" id="kLoc" min="0" max="0.2" step="0.005" value="0.04"></div>
+        <div class="fld"><span>Prenos z diviakov do chovov: <b id="vWbP"></b></span><input type="range" id="kWb" min="0" max="0.2" step="0.005" value="0.015"></div>
+        <div class="fld"><span>Šírenie AMO v populácii diviakov: <b id="vWbS"></b></span><input type="range" id="kWbS" min="0" max="0.2" step="0.005" value="0.03"></div>
+        <div class="fld"><span>Intenzita obchodu (presuny ošípaných): <b id="vTr"></b></span><input type="range" id="kTr" min="0" max="3" step="0.1" value="1"></div>
+        <div class="fld"><span>Ľudský faktor (mäsové výrobky, kŕmenie odpadom) na infikovaný chov/deň: <b id="vHu"></b></span><input type="range" id="kHu" min="0" max="0.05" step="0.001" value="0.006"></div>
+        <div class="fld"><span>Ostražitosť chovateľov (rýchlosť nahlásenia): <b id="vDet"></b></span><input type="range" id="kDet" min="0.2" max="3" step="0.1" value="1"></div>
+        <div class="fld"><span>Laboratórne potvrdenie (dni): <b id="vLab"></b></span><input type="range" id="kLab" min="1" max="4" step="1" value="1"></div>
+      </details>
+    </div>
+    <div class="pane" id="p-opat" hidden>
+      <div class="warn" id="smNote" hidden>Ste v režime „Študent rozhoduje sám“. Opatrenia nižšie sa neuplatnia automaticky – o každom ohnisku rozhodujete v okne udalosti. Platí len lehota na usmrtenie.</div>
+      <p class="small">Povinné opatrenia sa uplatnia automaticky pri každom potvrdenom ohnisku. Ich vypnutím ukážete študentom, čo by sa stalo bez nich. Zmena platí od nasledujúceho dňa.</p>
+      <fieldset id="mFs" style="border:0;padding:0;margin:0"><h3>Povinné pri potvrdení ohniska</h3>
+      <div id="mMand"></div>
+      <div class="row">
+        <label class="fld"><span>Ochranné pásmo (km)</span><input type="number" id="rPz" min="0.5" max="20" step="0.5" value="3"></label>
+        <label class="fld"><span>Pásmo dohľadu (km)</span><input type="number" id="rSz" min="1" max="50" step="1" value="10"></label>
+      </div>
+      <div class="warn" id="rWarn"></div></fieldset>
+      <div class="fld"><span>Usmrtenie po potvrdení do: <b id="vCull"></b> dní</span><input type="range" id="cullD" min="0" max="10" value="2"></div>
+      <fieldset id="mFs2" style="border:0;padding:0;margin:0"><h3>Doplnkové a voliteľné</h3>
+      <div id="mOpt"></div></fieldset>
+      <div class="chk" style="opacity:.6"><input type="checkbox" disabled><b>Vakcinácia</b><small>Nie je súčasťou opatrení proti AMO v EÚ ani v SR. V simulácii sa nedá zapnúť.</small></div>
+    </div>
+    <div class="pane" id="p-prog" hidden>
+      <h3>Prognóza (Monte Carlo)</h3>
+      <p class="small">Zo súčasného stavu sa simulácia spustí mnohokrát s náhodnými priebehmi. Porovnajú sa tri stratégie. Výsledok ukáže rozpätie možných vývojov, nie jednu predpoveď.</p>
+      <div class="row">
+        <label class="fld"><span>Horizont</span><select id="mcH"><option>60</option><option selected>90</option><option>180</option></select></label>
+        <label class="fld"><span>Počet behov</span><select id="mcN"><option>50</option><option selected>100</option><option>300</option></select></label>
+      </div>
+      <button class="pri" id="bMc">Spustiť prognózu</button>
+      <div class="prog"><div id="mcBar"></div></div>
+      <div id="mcOut"></div>
+    </div>
+    <div class="pane" id="p-leg" hidden></div>
+    <div class="pane" id="p-ulohy" hidden></div>
+    <div class="pane" id="p-ucitel" hidden></div>
+  </aside>
+</main>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0}
+@media(max-width:980px){.lower{grid-template-columns:minmax(0,1fr)}}
+.lower section{padding:18px max(2vw,14px);border-bottom:1px solid var(--line)}
+.lower section+section{border-left:1px solid var(--line)}
+@media(max-width:980px){.lower section+section{border-left:0}}
+.lower h2{font-size:20px;font-weight:800;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 18px;margin-bottom:12px}
+.stats div{border-top:2px solid var(--ink);padding-top:6px}
+.stats b{display:block;font-size:26px;font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums;line-height:1.1}
+.stats span{font-size:13px;color:var(--mut)}
+.stats .r{border-color:var(--red)}.stats .a{border-color:var(--amb)}.stats .w{border-color:var(--wb)}
+.fig{position:relative;height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto;max-height:340px;overflow-y:auto}
+table.reg{width:100%;border-collapse:collapse;font-size:13px}
+.reg th{position:sticky;top:0;background:var(--bg);text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:6px 8px 6px 0;white-space:nowrap}
+.reg td{border-bottom:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top}
+.reg td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.reg button{min-height:30px;padding:0 8px;font-size:12px}
+.log{list-style:none;margin:0;padding:0;font-size:13px;max-height:420px;overflow-y:auto}
+.log li{display:grid;grid-template-columns:52px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.log li b{font-variant-numeric:tabular-nums}
+.log .ref{display:block;color:var(--mut);font-size:12px}
+.log li.r b{color:var(--red)}.log li.a b{color:var(--amb)}.log li.w b{color:var(--wb)}
+</style>
+<div class="lower">
+  <section>
+    <h2>Situácia</h2>
+    <div class="stats" id="stats"></div>
+    <div class="fig"><svg id="curve" aria-label="Epidemická krivka po týždňoch"></svg></div>
+    <p class="small mut" id="curveNote">Epidemická krivka po týždňoch: potvrdené ohniská u domácich ošípaných a nálezy u diviakov.</p>
+    <h2 style="margin-top:18px">Register ohnísk</h2>
+    <div class="scroll"><table class="reg stack" id="reg"></table></div>
+  </section>
+  <section>
+    <h2>Denník udalostí</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+</div>
+<p class="small mut" style="padding:12px max(2vw,14px)">Didaktický model. Parametre šírenia a náklady sú ilustratívne a nie sú kalibrované na reálne dáta. Právne údaje overte v aktuálnom znení na slov-lex.sk a eur-lex.europa.eu.</p>
+
+<style>
+dialog{max-width:min(760px,94vw);width:100%;border:1px solid var(--ink);border-top:6px solid var(--red);padding:0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .dh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+#incOk{margin-left:auto}
+dialog .dh h2{font-size:18px;margin-right:auto}
+#docTxt{white-space:pre-wrap;font:14px/1.55 Archivo,sans-serif;padding:16px;margin:0;max-height:70vh;overflow:auto}
+</style>
+<style>
+#inc .body{padding:14px 16px;max-height:72vh;overflow:auto}
+#inc .opt{display:grid;grid-template-columns:24px 1fr;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line);align-items:start;font-size:15px}
+#inc .opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--red)}
+#inc .opt small{grid-column:2;font-size:13px}
+#inc .opt.good small{color:light-dark(#1d7a3a,#6fcf8f)}#inc .opt.badc small{color:var(--red)}#inc .opt.miss small{color:var(--amb)}#inc .opt.x small{color:var(--mut)}
+#inc .opt .rad input{width:90px;height:40px;margin:0}
+#inc .opt .mk{font-weight:800}
+.rad{display:flex;gap:8px;flex-wrap:wrap;grid-column:2}.rad label{display:grid;font-size:13px;color:var(--mut)}.rad input{width:90px}
+.score{font-size:28px;font-weight:800;font-stretch:112%}
+</style>
+<dialog id="inc"><div class="dh"><h2 id="incT"></h2><span class="mut small" id="incN"></span></div><div class="body" id="incB"></div><div class="dh" style="border-top:1px solid var(--line);border-bottom:0"><span class="small mut" id="incHint">Vyberte všetky kroky, ktoré nariadite. Nesprávne kroky ubúdajú body.</span><button class="pri" id="incOk">Nariadiť</button></div></dialog>
+<dialog id="dlg"><div class="dh"><h2>Cvičné opatrenia RVPS</h2><button id="dCopy">Kopírovať</button><button id="dClose">Zavrieť</button></div><pre id="docTxt"></pre></dialog>
+
+<script src="geo.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('sk-SK');
+const eur=n=>n>=1e6?(n/1e6).toLocaleString('sk-SK',{maximumFractionDigits:2})+' mil. €':fmt(n)+' €';
+
+/* ---------- geografia (km súradnice) ---------- */
+const KX=73.5,KY=111.2,LON0=16.75,LAT0=49.68;
+const P=(lon,lat)=>[(lon-LON0)*KX,(LAT0-lat)*KY];
+const ringD=r=>'M'+r.map(c=>{const p=P(c[0],c[1]);return p[0].toFixed(2)+' '+p[1].toFixed(2)}).join('L')+'Z';
+function gInfo(g){const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,big=null,ba=0;
+  polys.forEach(pl=>{const r=pl[0];let a=0;r.forEach(c=>{const p=P(c[0],c[1]);x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+    const pp=r.map(c=>P(c[0],c[1]));for(let i=0;i<pp.length-1;i++)a+=pp[i][0]*pp[i+1][1]-pp[i+1][0]*pp[i][1];a=Math.abs(a);if(a>ba){ba=a;big=pp}});
+  let cx=0,cy=0;big.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=big.length;cy/=big.length;
+  return{d:polys.map(pl=>pl.map(ringD).join('')).join(''),bb:[x0,y0,x1,y1],c:[cx,cy]}}
+const KRAJE=GEO.kraje.map(k=>({id:k.id,n:k.n,...gInfo(k.g)})).sort((a,b)=>a.id-b.id);
+const OKR=GEO.okresy.map(o=>({id:o.id,n:o.n,k:o.k,...gInfo(o.g)})).sort((a,b)=>a.n.localeCompare(b.n,'sk'));
+const okrByName={};OKR.forEach(o=>okrByName[o.n]=o);
+const OBCE=GEO.obce.map(o=>{const p=P(o[2],o[3]);const ok=okrByName[o[1]];return{n:o[0],o:o[1],k:ok?ok.k:0,x:p[0],y:p[1],t:o[4]}}).filter(o=>o.k);
+const krajN=id=>KRAJE.find(k=>k.id===id).n;
+
+/* ---------- RNG ---------- */
+function rngF(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const gauss=R=>Math.sqrt(-2*Math.log(R()+1e-12))*Math.cos(2*Math.PI*R());
+
+/* ---------- statické údaje chovov ---------- */
+const TYP={V:{n:'veľkochov',r:1.9,val:170,cd:25000,det:.22,sz:1.6},S:{n:'stredný chov',r:1.2,val:170,cd:4000,det:.18,sz:1},D:{n:'drobnochov',r:.8,val:220,cd:400,det:.1,sz:.5}};
+const SURN=['Kováč','Horváth','Varga','Tóth','Nagy','Baláž','Szabó','Molnár','Balog','Lukáč','Kollár','Novák','Oravec','Hudák','Bartoš','Polák','Šimko','Gajdoš','Kráľ','Mikuš','Rusnák','Jurčo','Hrivnák','Fabian'];
+let F=[],EDG=[],AREA='O:'+(okrByName['Žiar nad Hronom']?okrByName['Žiar nad Hronom'].id:OKR[0].id),AREA_BB=null;
+function inArea(o,a){if(a==='SR')return true;const[t,v]=a.split(':');return t==='K'?o.k===+v:okrByName[o.o]&&okrByName[o.o].id===+v}
+function areaName(a){if(a==='SR')return'Slovensko';const[t,v]=a.split(':');return t==='K'?krajN(+v)+' kraj':'okres '+OKR.find(o=>o.id===+v).n}
+function generate(area,n,pD,pV,seed){
+  const R=rngF(seed);const ob=OBCE.filter(o=>inArea(o,area));F=[];
+  const cnt={};
+  for(let i=0;i<n;i++){
+    const u=R()*100,t=u<pD?'D':u<pD+pV?'V':'S';
+    const o=ob[Math.floor(R()*ob.length)];
+    const x=o.x+(R()-.5)*2.2,y=o.y+(R()-.5)*2.2;
+    const pigs=t==='V'?Math.round(800+R()**2*5200):t==='S'?Math.round(30+R()*470):1+Math.floor(R()*12);
+    const bio=t==='V'?.8+R()*.15:t==='S'?.5+R()*.25:.1+R()*.35;
+    const ok=okrByName[o.o];cnt[ok.id]=(cnt[ok.id]||0)+1;
+    const name=t==='V'?(R()<.5?'Poľnohospodárske družstvo '+o.n:'Agro '+o.n+' s.r.o.'):t==='S'?'Rodinná farma '+SURN[Math.floor(R()*SURN.length)]:'Drobnochov – '+SURN[Math.floor(R()*SURN.length)];
+    F.push({i,t,x,y,pigs,bio,obec:o.n,okres:o.o,k:o.k,name,reg:'SK'+ok.id+String(cnt[ok.id]).padStart(4,'0'),nb:[]});
+  }
+  for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++){const d=Math.hypot(F[i].x-F[j].x,F[i].y-F[j].y);if(d<10){F[i].nb.push([j,d]);F[j].nb.push([i,d])}}
+  EDG=[];
+  const near=(f,max,types)=>F.filter(g=>g!==f&&types.includes(g.t)&&Math.hypot(g.x-f.x,g.y-f.y)<max);
+  F.forEach(f=>{
+    if(f.t==='V'){near(f,120,'VS').sort(()=>R()-.5).slice(0,3).forEach(g=>EDG.push({f:f.i,t:g.i,p:.03}))}
+    else if(f.t==='S'){near(f,50,'SD').sort(()=>R()-.5).slice(0,2).forEach(g=>EDG.push({f:f.i,t:g.i,p:.015}))}
+    else{const s=near(f,30,'SV');if(s.length)EDG.push({f:s[Math.floor(R()*s.length)].i,t:f.i,p:.004})}
+  });
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ob.forEach(o=>{x0=Math.min(x0,o.x);x1=Math.max(x1,o.x);y0=Math.min(y0,o.y);y1=Math.max(y1,o.y)});
+  AREA_BB=[x0-6,y0-6,x1+6,y1+6];
+}
+
+/* ---------- opatrenia a parametre ---------- */
+const MEAS=[
+ {k:'zones',m:1,n:'Vymedzenie ochranného pásma a pásma dohľadu',d:'Okolo ohniska, min. 3 km a 10 km (čl. 21 a príloha V nar. 2020/687).'},
+ {k:'move',m:1,n:'Zákaz premiestňovania ošípaných v pásmach',d:'Žiadne presuny z chovov a do chovov v pásmach (výnimky povoľuje RVPS).'},
+ {k:'cull',m:1,n:'Usmrtenie a neškodné odstránenie v ohnisku',d:'Všetky ošípané v ohnisku, kadávery do kafilérie, potom predbežné čistenie a dezinfekcia.'},
+ {k:'clin',m:1,n:'Súpis a klinické prehliadky chovov v pásmach',d:'Úradný veterinár navštívi chovy v ochrannom pásme. Nákazu tam odhalí rýchlejšie.'},
+ {k:'trace',m:1,n:'Epizootologické šetrenie a vysledovanie kontaktov',d:'Spätne dohľadá presuny ošípaných z a do ohniska za 30 dní. Kontaktné chovy sú pod dozorom.'},
+ {k:'precull',m:0,n:'Preventívne usmrtenie kontaktných chovov',d:'Usmrtia sa aj vysledované kontaktné chovy. Rýchlejšie zastaví šírenie, ale stojí viac zvierat.'},
+ {k:'depopD',m:0,n:'Preventívna depopulácia drobnochovov v ochrannom pásme',d:'Ošípané v drobnochovoch v OP sa usmrtia s kompenzáciou.'},
+ {k:'bio',m:0,n:'Kontroly a posilnenie biologickej bezpečnosti',d:'Oplotenie, dezinfekcia, oddelené oblečenie. Znižuje prenos z diviakov a nepriamymi kontaktmi.'},
+ {k:'hunt',m:0,n:'Odstrel diviakov a vyhľadávanie uhynutých diviakov',d:'Spomalí šírenie AMO v diviačej populácii (opatrenia v infikovanej zóne).'},
+ {k:'slaughter',m:0,n:'Povinné hlásenie domácej zabíjačky RVPS',d:'Hlásenie vopred, kontrola vedľajších produktov. Znižuje riziko šírenia výrobkami.'},
+ {k:'aware',m:0,n:'Informačná kampaň pre chovateľov a poľovníkov',d:'Chovatelia skôr hlásia úhyny a horúčku.'}
+];
+const M={};MEAS.forEach(m=>M[m.k]=!!m.m);M.pz=3;M.sz=10;M.cullD=2;
+const PAR={loc:.04,wb:.015,wbS:.03,tr:1,hu:.006,det:1,lab:1};
+
+/* ---------- simulácia ---------- */
+function newSim(mode){return{mode:mode||'auto',day:0,headless:false,f:F.map(()=>({st:0})),ob:[],wb:[],log:[],ser:[],moves:[],cost:{cull:0,cd:0,zone:0,pigs:0},firstConf:false,wbFirst:false,
+  inc:[],dec:[],score:{p:0,max:0},act:{izone:0,wbMul:1,drive:-1,done:{}},asg:null,evDone:{}}}
+let S=null;
+function log(s,txt,ref,cls){if(s.headless)return;s.log.push({d:s.day,txt,ref,cls})}
+function infect(s,j,how,from,R){const f=s.f[j];if(f.st!==0)return false;const sf=F[j];
+  f.st=1;f.tInf=s.day;f.lat=2+Math.floor(R()*3);f.tOn=s.day+4+Math.floor(R()*8)+(sf.t==='V'?5:0);f.how=how;f.from=from;s.newInf=(s.newInf||0)+1;return true}
+let incSeq=0;
+function addInc(s,k,j,extra){if(s.headless||s.mode!=='student')return;if(s.inc.some(i=>!i.done&&i.k===k&&i.j===j))return;s.inc.push({id:++incSeq+'-'+s.day,k,j,d:s.day,done:false,...(extra||{})})}
+function traceContacts(s,j){const d=s.day;const back=s.moves.filter(m=>d-m[0]<=30&&(m[1]===j||m[2]===j));const set=new Set();back.forEach(m=>{const k=m[1]===j?m[2]:m[1];if(s.f[k].st!==5)set.add(k)});set.forEach(k=>s.f[k].traced=d);return[back.length,set]}
+function confirm(s,j,R,Mx){const f=s.f[j],sf=F[j],d=s.day,SM=s.mode==='student';f.st=4;f.tConf=d;
+  const o={j,n:s.ob.length+1,conf:d,cull:!SM&&Mx.cull?d+Mx.cullD+(sf.pigs>2000?1:0):null,clean:null,pzEnd:1e9,szEnd:1e9,pz:Mx.pz,sz:Mx.sz,zones:!SM&&Mx.zones,move:false,clin:false,cd:!SM};s.ob.push(o);s.newConf=(s.newConf||0)+1;
+  log(s,`Potvrdené ohnisko č. ${o.n}: ${sf.name}, ${sf.obec} (okres ${sf.okres}), ${fmt(sf.pigs)} ks. Potvrdilo národné referenčné laboratórium.`,SM?'':'Hlásenie do ADIS bezodkladne (vyk. nar. (EÚ) 2020/2002), ADIS je prepojený s WAHIS.','r');
+  if(SM){addInc(s,'conf',j);return o}
+  if(Mx.zones)log(s,`Vymedzené ochranné pásmo ${Mx.pz} km a pásmo dohľadu ${Mx.sz} km okolo ohniska č. ${o.n}.`,'Čl. 21 a príloha V delegovaného nar. (EÚ) 2020/687.'+(Mx.pz<3||Mx.sz<10?' Pozor: menej ako minimálny polomer!':''),'r');
+  if(!s.firstConf){s.firstConf=true;log(s,'ŠVPS SR zvoláva krízový štáb a žiada Komisiu o zapísanie oblasti ako reštrikčného pásma III.','Vyk. nar. (EÚ) 2023/594, príloha I, časť III.','r')}
+  if(Mx.trace){const[nm,set]=traceContacts(s,j);
+    set.forEach(k=>{if(Mx.precull&&s.f[k].st!==5&&!s.f[k].pre)s.f[k].pre=d+Mx.cullD});
+    log(s,`Epizootologické šetrenie ohniska č. ${o.n}: ${nm} presunov za 30 dní, ${set.size} kontaktných chovov pod dozorom${Mx.precull&&set.size?', určené na preventívne usmrtenie':''}.`,'Vysledovanie kontaktov podľa nar. 2020/687.','')}
+  if(Mx.depopD&&Mx.zones){let c=0;F.forEach((g,k)=>{if(g.t==='D'&&s.f[k].st!==5&&!s.f[k].pre&&Math.hypot(g.x-sf.x,g.y-sf.y)<=Mx.pz){s.f[k].pre=d+Mx.cullD+1;c++}});if(c)log(s,`Nariadená preventívna depopulácia ${c} drobnochovov v ochrannom pásme ohniska č. ${o.n}.`,'','')}
+  return o}
+function cullFarm(s,j,why){const f=s.f[j],sf=F[j];if(f.st===5)return;f.st=5;f.tCull=s.day;s.cost.cull+=sf.pigs*TYP[sf.t].val;s.cost.cd+=TYP[sf.t].cd;s.cost.pigs+=sf.pigs;f.why=why}
+function wbAt(s,x,y,k,R){for(let i=0;i<k;i++)s.wb.push({x:x+(R()-.5)*4,y:y+(R()-.5)*4,d:s.day})}
+function step(s,Mx,R){
+  const d=++s.day,n=F.length,SM=s.mode==='student';s.newInf=0;s.newConf=0;let newWb=0;
+  /* diviaky */
+  const act=s.wb.filter(w=>d-w.d<90);
+  const wbMul=SM?s.act.wbMul*(d<s.act.drive?1.8:1):(Mx.hunt?.4:1);
+  for(const w of act){if(d-w.d<30&&s.wb.length<900&&R()<PAR.wbS*wbMul){const a=R()*6.283,r=1+Math.abs(gauss(R))*3.5;s.wb.push({x:w.x+Math.cos(a)*r,y:w.y+Math.sin(a)*r,d});newWb++}}
+  if(newWb&&!s.headless&&d%7===0){log(s,`Za týždeň pribudli ďalšie nálezy AMO u diviakov, spolu ${s.wb.length}.`,SM?'':'Infikovaná zóna (čl. 63–66 nar. 2020/687), reštrikčné pásmo II (vyk. nar. 2023/594).','w')}
+  /* pásma */
+  for(let j=0;j<n;j++){const f=s.f[j];f.z=0;f.zm=0;f.zc=0}
+  for(const o of s.ob){if(!o.zones||d>=o.szEnd)continue;const c=F[o.j];const mv=SM?o.move:Mx.move,cl=SM?o.clin:Mx.clin;
+    for(let j=0;j<n;j++){const f=s.f[j],dd=Math.hypot(F[j].x-c.x,F[j].y-c.y);let z=0;if(dd<=o.pz&&d<o.pzEnd)z=2;else if(dd<=o.sz)z=1;
+      if(z>f.z)f.z=z;if(z&&mv)f.zm=1;if(z&&cl&&z>f.zc)f.zc=z}}
+  if(SM&&s.act.izone&&act.length)for(let j=0;j<n;j++){const g=F[j];for(const w of act){if(Math.abs(w.x-g.x)<8&&Math.abs(w.y-g.y)<8){s.f[j].zm=1;break}}}
+  /* tlak infekcie */
+  const lamL=new Float64Array(n),lamW=new Float64Array(n),srcL=new Int32Array(n).fill(-1);
+  const bio=j=>SM?Math.min(.95,F[j].bio+(s.f[j].bp||0)):Mx.bio?Math.min(.95,F[j].bio+.25):F[j].bio;
+  for(let i=0;i<n;i++){const f=s.f[i];if(f.st<1||f.st>4||f.neg)continue;if(d<f.tInf+f.lat)continue;
+    const culling=SM?f.cullOrd:Mx.cull;
+    const inf=(f.st===4?(culling?.3:.6):1)*(f.restr?.4:1)*TYP[F[i].t].sz;
+    for(const[j,dd]of F[i].nb){if(s.f[j].st!==0)continue;const v=PAR.loc*Math.exp(-dd/1.5)*inf*(1-bio(j))*(s.f[j].z===2?.6:1);if(v>lamL[j]*.5)srcL[j]=i;lamL[j]+=v}
+    const hu=SM?PAR.hu*(f.restr?.3:1):PAR.hu*(Mx.slaughter?.5:1)*(Mx.aware?.7:1);
+    if(R()<hu){const j=Math.floor(R()*n);if(j!==i)infect(s,j,'human',i,R)}
+  }
+  if(act.length)for(let j=0;j<n;j++){if(s.f[j].st!==0)continue;let v=0;const g=F[j];for(const w of act){const dd=Math.hypot(w.x-g.x,w.y-g.y);if(dd<6)v+=Math.exp(-dd/1.5)}if(v)lamW[j]=PAR.wb*v*(1-bio(j))*(g.t==='D'?1.5:1)}
+  /* presuny */
+  for(const e of EDG){if(R()>=e.p*PAR.tr)continue;const a=s.f[e.f],b=s.f[e.t];
+    if(a.st>=4||b.st>=4||a.st===6||b.st===6||a.restr||b.restr||a.zm||b.zm)continue;
+    if(!SM&&(a.st===3||b.st===3||(Mx.move&&a.traced)))continue;
+    s.moves.push([d,e.f,e.t]);if((a.st===1||a.st===2||a.st===3)&&d>=a.tInf+2&&b.st===0&&R()<.75)infect(s,e.t,'move',e.f,R)}
+  if(s.moves.length>4000)s.moves=s.moves.filter(m=>d-m[0]<=40);
+  for(let j=0;j<n;j++){const l=lamL[j]+lamW[j];if(l>0&&s.f[j].st===0&&R()<1-Math.exp(-l)){const w=R()<lamW[j]/l;infect(s,j,w?'wb':'local',w?-1:srcL[j],R)}}
+  /* priebeh a detekcia */
+  for(let j=0;j<n;j++){const f=s.f[j],g=F[j];
+    if(f.st===1&&d>=f.tInf+f.lat)f.st=2;
+    if(f.st===1||f.st===2){
+      const cl=SM?f.zc:(Mx.clin?f.z:0),aw=SM?1:(Mx.aware?1.5:1);
+      let h;if(d>=f.tOn)h=TYP[g.t].det*PAR.det*aw*(cl===2?3:cl===1?1.6:1)*(f.traced?3:1);
+      else h=(cl===2?.04:0)+(f.traced?.05:0);
+      if(R()<h){f.st=3;f.tDet=d;
+        if(SM){log(s,`Hlásenie podozrenia na AMO: ${g.name}, ${g.obec} (okres ${g.okres}). ${d>=f.tOn?'Chovateľ hlási úhyny a horúčku.':'Zachytené pri úradnej kontrole.'}`,'','a');addInc(s,'sus',j)}
+        else log(s,`Podozrenie na AMO: ${g.name}, ${g.obec} (okres ${g.okres}). ${d>=f.tOn?'Chovateľ hlási úhyny a horúčku.':'Zachytené pri úradnej kontrole.'} RVPS odobrala vzorky.`,'Hlásenie podozrenia RVPS, zákon č. 39/2007 Z. z.','a')}
+      else if(g.t==='D'&&d>f.tOn+12){f.st=6}
+    }
+    if(f.st===3){
+      if(!SM&&d>=f.tDet+PAR.lab)confirm(s,j,R,Mx);
+      else if(SM&&f.samp!=null&&d>=f.samp+PAR.lab)confirm(s,j,R,Mx);
+      else if(SM&&f.samp==null&&(d-f.tDet)%4===0&&(f.rem||0)<2&&!s.inc.some(i=>!i.done&&i.j===j)){f.rem=(f.rem||0)+1;addInc(s,'sus',j,{again:1})}
+    }
+    if(f.pre===d&&f.st!==5){if(f.st>=1&&f.st<=3){const o=confirm(s,j,R,Mx);o.cull=d;log(s,`Preventívne usmrtený chov ${g.name} bol pozitívny – ohnisko č. ${o.n}.`,'','r')}else{cullFarm(s,j,'pre');log(s,`Preventívne usmrtený chov ${g.name} (${g.obec}), ${g.pigs} ks.`,'','')}}
+  }
+  for(const o of s.ob){
+    if(o.cull===d){cullFarm(s,o.j,'ob');log(s,`Ohnisko č. ${o.n}: usmrtených ${fmt(F[o.j].pigs)} ošípaných.`,SM?'':'Usmrtenie a neškodné odstránenie, nar. 2020/687.','');
+      if(o.cd)o.clean=d+2;else addInc(s,'post',o.j)}
+    if(o.clean===d){o.pzEnd=d+15;o.szEnd=d+30;log(s,`Ohnisko č. ${o.n}: ukončené predbežné čistenie a dezinfekcia.${o.zones?` Ochranné pásmo potrvá min. do dňa ${o.pzEnd}, pásmo dohľadu do dňa ${o.szEnd}.`:''}`,SM?'':'Príloha X (OP 15 + 15 dní) a príloha XI (PD 30 dní) nar. 2020/687.','')}
+    if(o.zones&&o.pzEnd===d)log(s,`Zrušené ochranné pásmo ohniska č. ${o.n}, územie prechádza do pásma dohľadu.`,'','');
+    if(o.zones&&o.szEnd===d)log(s,`Zrušené pásmo dohľadu ohniska č. ${o.n}.`,'','');
+    if(SM&&o.cull==null&&d>o.conf&&(d-o.conf)%5===0&&(o.rem||0)<2&&!s.inc.some(i=>!i.done&&i.j===o.j)){o.rem=(o.rem||0)+1;addInc(s,'conf',o.j,{again:1})}
+  }
+  /* náklady */
+  for(let j=0;j<n;j++)if(s.f[j].z&&s.f[j].st!==5)s.cost.zone+=F[j].pigs*.4;
+  s.ser.push({d,inf:s.newInf,conf:s.newConf,wb:newWb});
+}
+const inf=s=>s.f.filter(f=>f.st>=1&&f.st<=3).length;
+
+/* ---------- študentské rozhodnutia ---------- */
+const OPT={
+ sus:[['restr',1,'Úradne obmedziť chov: zákaz presunov ošípaných, mäsa a krmív, vstup len s povolením (izolácia chovu)','Pri podozrení na chorobu kategórie A sa chov hneď uzatvára (opatrenia pri podozrení, nar. 2020/687).'],
+  ['samp',1,'Klinicky vyšetriť ošípané a odobrať vzorky do národného referenčného laboratória','Bez laboratórneho potvrdenia nemožno ohnisko vyhlásiť. Odoberá sa krv a orgány uhynutých (slezina, lymfatické uzliny).'],
+  ['census',1,'Súpis zvierat a epizootologické šetrenie (odkiaľ a kam sa presúvali ošípané, osoby, vozidlá)','Šetrenie ukáže možný zdroj a kontaktné chovy ešte pred potvrdením.'],
+  ['treat',0,'Nasadiť liečbu antibiotikami a počkať na zlepšenie','AMO je vírusová choroba bez liečby. Oneskorenie umožní ďalšie šírenie.'],
+  ['vacc',0,'Vakcinovať ošípané v chove a v okolí','Vakcinácia nie je súčasťou opatrení proti AMO v EÚ.'],
+  ['wait',0,'Počkať týždeň, či úhyny pokračujú','Každý deň čakania znamená ďalšie kontakty a šírenie.'],
+  ['sell',0,'Rýchlo predať zdravo vyzerajúce ošípané na bitúnok, aby sa znížila strata','Presun z podozrivého chovu je zakázaný. Nákaza sa takto šíri mäsom a vozidlami.']],
+ conf:[['cull',1,'Usmrtiť všetky ošípané v ohnisku','Povinné pri potvrdení choroby kategórie A (nar. 2020/687).'],
+  ['render',1,'Kadávery neškodne odstrániť v kafilérii pod úradným dozorom','Vedľajšie živočíšne produkty kategórie 1 sa spracúvajú v kafilérii.'],
+  ['cd',1,'Po usmrtení vykonať predbežné čistenie a dezinfekciu','Od jej ukončenia sa počíta trvanie pásiem (prílohy X a XI nar. 2020/687).'],
+  ['zones',1,'Vymedziť ochranné pásmo a pásmo dohľadu','Čl. 21 a príloha V: pri AMO minimálne 3 km a 10 km.'],
+  ['move',1,'Zakázať premiestňovanie ošípaných v pásmach','Zákazy v reštrikčnom pásme podľa nar. 2020/687; výnimky povoľuje RVPS.'],
+  ['clin',1,'Súpis chovov a klinické prehliadky chovov v pásmach','Úradný veterinár navštívi chovy v ochrannom pásme. Ďalšie ohniská odhalí skôr.'],
+  ['trace',1,'Vysledovať kontakty (presuny ošípaných za 30 dní)','Kontaktné chovy sa dostanú pod dozor.'],
+  ['adis',1,'Ohnisko bezodkladne nahlásiť cez ADIS (Komisia, WOAH)','Vyk. nar. (EÚ) 2020/2002. ADIS je prepojený s WAHIS.'],
+  ['partial',0,'Usmrtiť iba choré ošípané, zdravé ponechať','Klinicky zdravé ošípané môžu byť v inkubácii. Usmrcuje sa celý chov.'],
+  ['bury',0,'Zakopať kadávery priamo na farme','Neprípustné. Kontaminuje prostredie a priťahuje diviaky.'],
+  ['vacc',0,'Vakcinovať chovy v ochrannom pásme','Vakcinácia nie je súčasťou opatrení proti AMO v EÚ.'],
+  ['meat',0,'Povoliť predaj mäsa z ohniska po tepelnom opracovaní','Všetko z ohniska sa neškodne odstraňuje. Vírus AMO je v mäse a výrobkoch veľmi odolný.']],
+ post:[['cd',1,'Vykonať predbežné čistenie a dezinfekciu objektu','Až od jej ukončenia sa začína odpočítavať trvanie pásiem.'],
+  ['repop',0,'Ihneď znovu naskladniť chov','Znovunaskladnenie je možné až po záverečnom čistení a dezinfekcii a so súhlasom RVPS.'],
+  ['none',0,'Ponechať objekt bez ďalších opatrení','Vírus v prostredí pretrváva a pásma sa nemôžu začať odpočítavať.']],
+ wb:[['izone',1,'Vymedziť infikovanú zónu a požiadať o zaradenie oblasti do reštrikčného pásma II','Čl. 63–66 nar. 2020/687; vyk. nar. (EÚ) 2023/594.'],
+  ['search',1,'Aktívne vyhľadávať a bezpečne odstraňovať uhynuté diviaky','Kadávery sú hlavným zdrojom vírusu v prostredí.'],
+  ['hunt',1,'Zakázať prikrmovanie a nahánky v jadre zóny, neskôr cielený odstrel','Pokoj v jadre zóny bráni rozháňaniu diviakov. Odstrel neskôr znižuje hustotu populácie.'],
+  ['biofarm',1,'Skontrolovať biologickú bezpečnosť chovov v okolí (oplotenie, krmivo, podstielka)','Do chovu sa vírus od diviakov dostáva nepriamo – krmivom, podstielkou, obuvou.'],
+  ['pz3',0,'Vymedziť 3 km ochranné pásmo okolo nálezu a usmrtiť chovy v ňom','Pri diviakoch sa vymedzuje infikovaná zóna, nie ochranné pásmo. Plošné usmrtenie nie je opodstatnené.'],
+  ['drive',0,'Zorganizovať veľkú nahánku v celej oblasti','Nahánky rozháňajú diviaky a šíria nákazu do nových oblastí.']]
+};
+const INC_T={sus:'Podozrenie na AMO v chove',conf:'Potvrdené ohnisko AMO',post:'Ohnisko po usmrtení',wb:'Nález AMO u diviaka'};
+function applyDecision(s,inc,ch,rad,R){
+  const d=s.day,j=inc.j,f=j>=0?s.f[j]:null,g=j>=0?F[j]:null,o=j>=0?s.ob.find(x=>x.j===j):null;const has=k=>ch.includes(k);
+  const opts=OPT[inc.k];let ok=0,bad=0,miss=0;const fb=[];
+  opts.forEach(([k,good,txt,exp])=>{const c=has(k);if(good&&c)ok++;else if(!good&&c)bad++;else if(good&&!c)miss++;fb.push({k,good,c,txt,exp})});
+  let extra='';
+  if(inc.k==='sus'){
+    if(has('restr')){f.restr=1;log(s,`Chov ${g.name} úradne uzatvorený.`,'','')}
+    if(has('census')){const[nm,set]=traceContacts(s,j);log(s,`Šetrenie v chove ${g.name}: ${nm} presunov za 30 dní, ${set.size} kontaktných chovov pod dozorom.`,'','')}
+    if(has('samp')){if(!f.neg&&f.st>=1&&f.st<=3){f.samp=d;log(s,`Vzorky z chovu ${g.name} odoslané do laboratória.`,'','a')}else{f.st=0;f.neg=0;f.restr=0;log(s,`Vzorky z chovu ${g.name}: výsledok negatívny.`,'','')}}
+    if(has('sell')&&!f.neg&&f.st>=1&&f.st<=3){const c=F.filter((x,k)=>s.f[k].st===0&&x.t!=='D'&&Math.hypot(x.x-g.x,x.y-g.y)<60);if(c.length){infect(s,c[Math.floor(R()*c.length)].i,'move',j,R)}log(s,`Z chovu ${g.name} boli predané ošípané. Nákaza sa môže šíriť ďalej.`,'','r')}
+  }else if(inc.k==='conf'){
+    if(has('cull')&&o.cull==null){o.cull=d+M.cullD;f.cullOrd=1;log(s,`Nariadené usmrtenie v ohnisku č. ${o.n} (do ${M.cullD} dní).`,'','r')}
+    if(has('cd'))o.cd=true;
+    if(has('zones')&&!o.zones){o.zones=true;o.pz=rad.pz;o.sz=Math.max(rad.pz,rad.sz);log(s,`Vymedzené ochranné pásmo ${o.pz} km a pásmo dohľadu ${o.sz} km okolo ohniska č. ${o.n}.`,'','r');
+      if(o.pz<3||o.sz<10){bad++;extra='Polomer pásiem je menší ako minimum podľa prílohy V nar. 2020/687 (3 km a 10 km).'}}
+    if(has('move'))o.move=true;if(has('clin'))o.clin=true;
+    if(has('trace')){const[nm,set]=traceContacts(s,j);log(s,`Vysledovanie kontaktov ohniska č. ${o.n}: ${nm} presunov, ${set.size} kontaktných chovov pod dozorom.`,'','')}
+    if(has('bury')){wbAt(s,g.x,g.y,2,R);log(s,`Kadávery z ohniska č. ${o.n} zakopané na farme. O niekoľko dní nájdu poľovníci pozitívne diviaky.`,'','w')}
+    if(has('meat')){const k=Math.floor(R()*F.length);infect(s,k,'human',j,R);log(s,'Mäso z ohniska sa dostalo do obehu.','','r')}
+    if(!s.firstConf){s.firstConf=true}
+  }else if(inc.k==='post'){
+    if(has('cd')&&o&&o.clean==null){o.clean=d+2;o.cd=true}
+  }else if(inc.k==='wb'){const A=s.act,D=A.done;
+    if(has('izone')){A.izone=1;log(s,'Vymedzená infikovaná zóna, žiadosť o reštrikčné pásmo II.','','w')}
+    if(has('search')&&!D.search){A.wbMul*=.6;D.search=1}
+    if(has('hunt')&&!D.hunt){A.wbMul*=.7;D.hunt=1}
+    if(has('biofarm')){F.forEach((x,k)=>{if(Math.hypot(x.x-inc.x,x.y-inc.y)<15)s.f[k].bp=.2})}
+    if(has('pz3')){let c=0;F.forEach((x,k)=>{if(s.f[k].st!==5&&Math.hypot(x.x-inc.x,x.y-inc.y)<=3){cullFarm(s,k,'pre');c++}});log(s,`Usmrtené chovy v okolí nálezu: ${c}.`,'','')}
+    if(has('drive')){A.drive=d+30;log(s,'Veľká nahánka rozohnala diviaky.','','w')}
+  }
+  const max=opts.filter(x=>x[1]).length,pts=Math.max(0,ok-bad);
+  s.score.p+=pts;s.score.max+=max;inc.done=true;
+  s.dec.push({d,k:inc.k,j,ch,ok,bad,miss,pts,max});
+  return{fb,ok,bad,miss,pts,max,extra};
+}
+function applyEvents(s){if(!s.asg)return;for(const ev of s.asg.events||[]){if(s.evDone[ev.id])continue;if(ev.day!==-1&&ev.day>s.day)continue;
+  s.evDone[ev.id]=1;const R=rngF(hashS(String(s.asg.seed)+ev.id));const cand=t=>s.f.map((f,j)=>j).filter(j=>s.f[j].st===0&&t.includes(F[j].t));
+  if(ev.type==='farm'||ev.type==='farmD'){const c=cand(ev.type==='farm'?'VS':'D');if(c.length){const j=c[Math.floor(R()*c.length)];infect(s,j,'prim',-1,R)}}
+  else if(ev.type==='sus'){const c=cand('VSD');if(c.length){const j=c[Math.floor(R()*c.length)];infect(s,j,'prim',-1,R);s.f[j].tOn=s.day;s.f[j].tInf=s.day-6;s.f[j].st=3;s.f[j].tDet=s.day;const g=F[j];
+    log(s,`Hlásenie podozrenia: ${g.name}, ${g.obec} (okres ${g.okres}). Chovateľ hlási náhle úhyny.`,'','a');addInc(s,'sus',j)}}
+  else if(ev.type==='wb'){const ob=OBCE.filter(o=>inArea(o,AREA));const o=ob[Math.floor(R()*ob.length)];wbAt(s,o.x,o.y,3,R);
+    log(s,`Poľovník našiel uhynutého diviaka pri obci ${o.n} (okres ${o.o}). Laboratórium potvrdilo AMO.`,'','w');addInc(s,'wb',-1,{x:o.x,y:o.y,obec:o.n})}
+}}
+function hashS(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+
+/* ---------- mapa ---------- */
+const svg=$('#map');let VB=[-5,-5,435,220];
+function setVB(){const r=svg.getBoundingClientRect();const ar=r.width/Math.max(1,r.height);let[x,y,w,h]=VB;
+  if(w/h<ar){const nw=h*ar;x-=(nw-w)/2;w=nw}else{const nh=w/ar;y-=(nh-h)/2;h=nh}VB=[x,y,w,h];svg.setAttribute('viewBox',VB.join(' '));drawScale()}
+function fit(bb){VB=[bb[0],bb[1],bb[2]-bb[0],bb[3]-bb[1]];setVB()}
+function drawBase(){
+  $('#gOkr').innerHTML=OKR.map(o=>`<path class="okr" data-o="${o.id}" d="${o.d}"/>`).join('');
+  $('#gKraj').innerHTML=KRAJE.map(k=>`<path class="kraj" d="${k.d}"/>`).join('');
+}
+function drawScale(){const w=VB[2],fsK=w/42,fsO=w/75;const showO=w<170;
+  $('#gLbl').innerHTML=(showO?OKR.map(o=>`<text class="lbl" x="${o.c[0].toFixed(1)}" y="${o.c[1].toFixed(1)}" font-size="${fsO.toFixed(2)}" style="stroke-width:${(fsO/5).toFixed(2)}px">${esc(o.n)}</text>`).join(''):KRAJE.map(k=>`<text class="lbl k" x="${k.c[0].toFixed(1)}" y="${k.c[1].toFixed(1)}" font-size="${fsK.toFixed(2)}" style="stroke-width:${(fsK/5).toFixed(2)}px">${esc(k.n)}</text>`).join(''));
+  drawFarms()}
+function farmScale(){return Math.max(.18,Math.pow(VB[2]/435,.6))}
+let selJ=-1;
+function farmLook(j){const f=S.f[j],T=$('#truth').checked;
+  if(f.st===3)return['var(--amb)',''];if(f.st===4)return['var(--red)',''];if(f.st===5)return['var(--ink)','var(--red)'];
+  if(T&&(f.st===1||f.st===2))return['var(--farm)','#e05a00'];if(T&&f.st===6)return['#5a0a14','#e05a00'];return['var(--farm)','']}
+function drawFarms(){if(!S)return;const k=farmScale();
+  $('#gFarm').innerHTML=F.map((g,j)=>{const[fl,ring]=farmLook(j);const r=(TYP[g.t].r*k).toFixed(2);
+    return`<circle class="f" data-i="${j}" cx="${g.x.toFixed(2)}" cy="${g.y.toFixed(2)}" r="${r}" fill="${fl}"${ring?` style="stroke:${ring};stroke-width:2.2"`:''}/>`}).join('');
+  $('#gSel').innerHTML=selJ>=0?`<circle class="selring" cx="${F[selJ].x}" cy="${F[selJ].y}" r="${(TYP[F[selJ].t].r*k*2).toFixed(2)}"/>`:'';
+  const xs=Math.max(.5,VB[2]/300);
+  $('#gWb').innerHTML=S.wb.filter(w=>S.day-w.d<120).map(w=>`<path class="wbx" d="M${(w.x-xs).toFixed(2)} ${(w.y-xs).toFixed(2)}l${2*xs} ${2*xs}m0 ${-2*xs}l${-2*xs} ${2*xs}"/>`).join('');
+  $('#gZone').innerHTML=S.ob.filter(o=>o.zones&&S.day<o.szEnd).map(o=>{const c=F[o.j];return`<circle class="sz" cx="${c.x}" cy="${c.y}" r="${o.sz}"/><circle class="pz${S.day>=o.pzEnd?' end':''}" cx="${c.x}" cy="${c.y}" r="${o.pz}"/>`}).join('');
+  $$('.okr').forEach(p=>p.classList.toggle('sel',AREA!=='SR'&&(AREA.startsWith('K:')?OKR.find(o=>o.id===+p.dataset.o).k===+AREA.slice(2):p.dataset.o===AREA.slice(2))));
+}
+function toWorld(ev){const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+function zoomAt(fx,fy,f){VB=[fx-(fx-VB[0])*f,fy-(fy-VB[1])*f,VB[2]*f,VB[3]*f];if(VB[2]>520){fit([-5,-5,435,220]);return}if(VB[2]<4)return;svg.setAttribute('viewBox',VB.join(' '));drawScale()}
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=toWorld(e);zoomAt(p.x,p.y,e.deltaY>0?1.2:1/1.2)},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,vb:VB.slice(),moved:false};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(!drag.moved)return;
+  const r=svg.getBoundingClientRect(),s=VB[2]/r.width;VB[0]=drag.vb[0]-dx*s;VB[1]=drag.vb[1]-dy*s;svg.setAttribute('viewBox',VB.join(' '))});
+svg.addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||d.moved)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  if(wbMode){const p=toWorld(e);S.wb.push({x:p.x,y:p.y,d:S.day});wbFirstLog(p.x,p.y);render();openInc();return}
+  if(el&&el.dataset&&el.dataset.i!==undefined){selJ=+el.dataset.i;tab('scen');render()}});
+$('#zIn').onclick=()=>zoomAt(VB[0]+VB[2]/2,VB[1]+VB[3]/2,1/1.4);
+$('#zOut').onclick=()=>zoomAt(VB[0]+VB[2]/2,VB[1]+VB[3]/2,1.4);
+$('#zFit').onclick=()=>fit(AREA_BB);
+let wbMode=false;
+$('#mWb').onclick=()=>{wbMode=!wbMode;$('#mWb').classList.toggle('on',wbMode);svg.classList.toggle('wbmode',wbMode);$('#hint').textContent=wbMode?'Kliknite do mapy na miesto nálezu uhynutého diviaka pozitívneho na AMO.':''};
+function wbFirstLog(x,y){if(S.mode==='student'){let nm='';let b=1e9;OBCE.forEach(o=>{const d=Math.hypot(o.x-x,o.y-y);if(d<b){b=d;nm=o.n}});log(S,`Potvrdený AMO u uhynutého diviaka pri obci ${nm}.`,'','w');addInc(S,'wb',-1,{x,y,obec:nm});return}if(!S.wbFirst){S.wbFirst=true;log(S,'Potvrdený AMO u diviaka. Vymedzuje sa infikovaná zóna a oblasť sa zapisuje ako reštrikčné pásmo II.','Čl. 63–66 nar. 2020/687; vyk. nar. (EÚ) 2023/594, príloha I, časť II.','w')}else log(S,'Ďalší nález AMO u diviaka.','','w')}
+
+/* ---------- vykreslenie panelov ---------- */
+function stats(){const T=$('#truth').checked,z2=S.f.filter(f=>f.z===2).length,z1=S.f.filter(f=>f.z===1).length;const c=S.cost;
+  const items=[['r',S.ob.length,'potvrdené ohniská'],['a',S.f.filter(f=>f.st===3).length,'podozrenia v riešení'],['r',z2,'chovy v ochrannom pásme'],['a',z1,'chovy v pásme dohľadu'],['',fmt(c.pigs),'usmrtené ošípané'],['w',S.wb.length,'nálezy u diviakov'],['',eur(c.cull+c.cd+c.zone),'náklady (ilustratívne)']];
+  if(T)items.push(['r',inf(S),'skryté a aktívne infekcie (skutočnosť)']);
+  $('#stats').innerHTML=items.map(i=>`<div class="${i[0]}"><b>${i[1]}</b><span>${i[2]}</span></div>`).join('')}
+const curveEl=$('#curve');
+function curve(){if(!S)return;const W=curveEl.clientWidth,H=curveEl.clientHeight;if(!W)return;const T=$('#truth').checked;
+  const wk=Math.max(1,Math.ceil(S.day/7));const a=Array.from({length:wk},()=>({c:0,i:0,w:0}));
+  S.ser.forEach(r=>{const k=Math.min(wk-1,Math.floor((r.d-1)/7));a[k].c+=r.conf;a[k].i+=r.inf;a[k].w+=r.wb});
+  const mx=Math.max(3,...a.map(x=>Math.max(x.c,T?x.i:0,x.w)));const L=30,B=22,bw=(W-L-6)/wk;
+  let h=`<line x1="${L}" x2="${W}" y1="${H-B}" y2="${H-B}" stroke="currentColor" stroke-opacity=".5"/>`;
+  [0,.5,1].forEach(t=>{const v=Math.round(mx*t),y=H-B-(H-B-8)*v/mx;h+=`<text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v}</text>`});
+  a.forEach((x,k)=>{const X=L+k*bw,u=(H-B-8)/mx,bwi=Math.max(1,bw*.8);
+    if(T&&x.i)h+=`<rect x="${X}" y="${H-B-x.i*u}" width="${bwi}" height="${x.i*u}" fill="none" stroke="#e05a00" stroke-width="1.5"/>`;
+    if(x.c)h+=`<rect x="${X}" y="${H-B-x.c*u}" width="${bwi*(x.w?.6:1)}" height="${x.c*u}" fill="var(--red)"/>`;
+    if(x.w)h+=`<rect x="${X+bwi*.62}" y="${H-B-x.w*u}" width="${bwi*.38}" height="${x.w*u}" fill="var(--wb)"/>`;
+    if(wk<=30||k%Math.ceil(wk/15)===0)h+=`<text x="${X+bwi/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${k+1}</text>`});
+  curveEl.innerHTML=h;$('#curveNote').textContent='Epidemická krivka po týždňoch: potvrdené ohniská (červená), nálezy u diviakov (hnedá)'+(T?', skutočné nové infekcie vrátane neodhalených (oranžový obrys).':'.')}
+const curveRO=new ResizeObserver(curve);curveRO.observe(curveEl);
+const HOW={move:'presun ošípaných',local:'lokálne šírenie (nepriamy kontakt)',wb:'diviaky',human:'ľudský faktor (výrobky, odpad)',prim:'primárne zavlečenie'};
+function regTable(){const T=$('#truth').checked;
+  if(!S.ob.length){$('#reg').innerHTML='<tr><td class="mut">Zatiaľ žiadne potvrdené ohnisko.</td></tr>';return}
+  $('#reg').innerHTML='<thead><tr><th>Č.</th><th>Chov</th><th>Obec, okres</th><th class="n">Ks</th><th class="n">Potvrdené</th><th class="n">Koniec OP / PD</th><th>Pravdepodobný zdroj</th><th></th></tr></thead><tbody>'+
+  S.ob.slice().reverse().map(o=>{const g=F[o.j],f=S.f[o.j];const src=(M.trace||T)?(HOW[f.how]||'')+(f.from>=0&&f.how!=='wb'&&f.how!=='prim'?' z '+F[f.from].obec:''):'neurčený (bez šetrenia)';
+    return`<tr><td class="n">${o.n}</td><td>${esc(g.name)}<br><span class="mut">${TYP[g.t].n}</span></td><td>${esc(g.obec)}, ${esc(g.okres)}</td><td class="n">${fmt(g.pigs)}</td><td class="n">deň ${o.conf}</td><td class="n">${o.pzEnd<1e9?o.pzEnd+' / '+o.szEnd:'—'}</td><td>${esc(src)}</td><td><button data-doc="${o.n}">Opatrenia RVPS</button></td></tr>`}).join('')+'</tbody>'}
+function logView(){$('#log').innerHTML=S.log.filter(l=>l.txt).slice(-250).reverse().map(l=>`<li class="${l.cls||''}"><b>d ${l.d}</b><span>${esc(l.txt)}${l.ref?`<span class="ref">${esc(l.ref)}</span>`:''}</span></li>`).join('')||'<li><b></b><span class="mut">Vygenerujte chovy a zavlečte nákazu.</span></li>'}
+const ST=['zdravý (bez podozrenia)','zdravý (bez podozrenia)','zdravý (bez podozrenia)','podozrenie – čaká na výsledok','potvrdené ohnisko','usmrtený','zdravý (bez podozrenia)'];
+const STT=['zdravý','infikovaný – inkubácia','infikovaný – vylučuje vírus','podozrenie','potvrdené ohnisko','usmrtený','ošípané uhynuli, nenahlásené'];
+function detail(){if(selJ<0){$('#detail').innerHTML='';return}const g=F[selJ],f=S.f[selJ],T=$('#truth').checked;
+  const zone=f.z===2?'ochranné pásmo':f.z===1?'pásmo dohľadu':'mimo pásiem';
+  $('#detail').innerHTML=`<div class="card"><h2>${esc(g.name)}</h2><dl class="kv">
+  <dt>Reg. číslo</dt><dd>${g.reg} (fiktívne)</dd><dt>Obec</dt><dd>${esc(g.obec)}, okres ${esc(g.okres)}, ${esc(krajN(g.k))} kraj</dd>
+  <dt>Typ</dt><dd>${TYP[g.t].n}, ${fmt(g.pigs)} ošípaných</dd><dt>Biol. bezpečnosť</dt><dd>${Math.round(g.bio*100)} %</dd>
+  <dt>Stav</dt><dd>${T?STT[f.st]:ST[f.st]}${f.traced?' · kontaktný chov pod dozorom':''}</dd><dt>Pásmo</dt><dd>${zone}</dd>
+  <dt>Obchodní partneri</dt><dd>${EDG.filter(e=>e.f===selJ||e.t===selJ).length}</dd></dl>
+  <div class="row">${S.asg?'':`<button class="red" id="bInf" ${f.st!==0?'disabled':''}>Zavliecť nákazu</button>`}<button id="bSus" ${f.st>=3&&f.st!==6?'disabled':''}>Nahlásiť podozrenie</button><button id="bX">Zavrieť</button></div></div>`;
+  if($('#bInf'))$('#bInf').onclick=()=>{const R=rngF(Date.now());infect(S,selJ,'prim',-1,R);S.f[selJ].tInf=S.day;log(S,`(Inštruktor) Do chovu ${g.name} bola zavlečená nákaza. Úrady o tom zatiaľ nevedia.`,'','');render()};
+  $('#bSus').onclick=()=>{const ff=S.f[selJ];if(S.mode==='student'){if(ff.st<3||ff.st===6){if(ff.st===0){ff.st=3;ff.tDet=S.day;ff.neg=1}else{ff.st=3;ff.tDet=S.day}log(S,`Hlásenie podozrenia v chove ${g.name}, ${g.obec}.`,'','a');addInc(S,'sus',selJ);render();openInc()}return}
+    if(ff.st>=1&&ff.st<=2||ff.st===6){ff.st=3;ff.tDet=S.day;log(S,`Podozrenie na AMO nahlásené v chove ${g.name}, ${g.obec}. RVPS odobrala vzorky.`,'Zákon č. 39/2007 Z. z.','a')}else log(S,`Podozrenie v chove ${g.name}: vzorky odobraté, laboratórny výsledok negatívny.`,'','');render()};
+  $('#bX').onclick=()=>{selJ=-1;render()}}
+let lastOb=0;
+function render(){$('#day').textContent=S.day;asgBar();if(S.ob.length>lastOb&&S.mode==='auto'&&window.SFXready)SFX.newOb();lastOb=S.ob.length;drawFarms();stats();curve();regTable();logView();detail()}
+
+/* ---------- ovládanie ---------- */
+let timer=null,base=null,snap=null;
+function rngRun(){return rngF((+$('#seed').value||1)*7919+S.day*104729)}
+function adv(k){for(let i=0;i<k;i++){if(openIncs().length)break;if(S.asg&&S.day>=S.asg.days){stop();finishAsg();break}applyEvents(S);step(S,M,rngRun());}render();if(openIncs().length){stop();openInc()}}
+const openIncs=()=>S?S.inc.filter(i=>!i.done):[];
+function stop(){clearInterval(timer);timer=null;$('#bRun').textContent='Spustiť';if(window.SFXready)SFX.running(false)}
+$('#bRun').onclick=()=>{if(timer)return stop();SFX.init();SFX.click();SFX.running(true);$('#bRun').textContent='Pozastaviť';timer=setInterval(()=>{adv(1);if(S.day>=730)stop()},+$('#speed').value)};
+$('#speed').onchange=()=>{if(timer){stop();$('#bRun').click()}};
+$('#b1').onclick=()=>adv(1);$('#b7').onclick=()=>adv(7);
+const clone=o=>JSON.parse(JSON.stringify(o));
+$('#bSnap').onclick=()=>{snap=clone(S);$('#bRestore').disabled=false;log(S,`Uložený bod (deň ${S.day}).`,'','');render()};
+$('#bRestore').onclick=()=>{if(!snap)return;stop();S=clone(snap);render()};
+$('#bReset').onclick=()=>{stop();S=base?clone(base):newSim(curMode());selJ=-1;render()};
+$('#truth').onchange=()=>{$('#lgTruth').hidden=!$('#truth').checked;render()};
+
+function doGen(){stop();AREA=$('#area').value;generate(AREA,Math.min(2500,Math.max(20,+$('#nF').value||150)),+$('#pD').value,+$('#pV').value,+$('#seed').value||1);
+  S=newSim(curMode());selJ=-1;snap=null;$('#bRestore').disabled=true;
+  const c={V:0,S:0,D:0};F.forEach(f=>c[f.t]++);
+  log(S,`Vygenerovaných ${F.length} fiktívnych chovov (${areaName(AREA)}): ${c.V} veľkochovov, ${c.S} stredných chovov, ${c.D} drobnochovov; ${EDG.length} obchodných väzieb.`,'','');
+  base=clone(S);fit(AREA_BB);render()}
+$('#bGen').onclick=doGen;
+$('#bRandPrim').onclick=()=>{const R=rngF(Date.now());const c=S.f.map((f,j)=>j).filter(j=>S.f[j].st===0&&F[j].t!=='D');if(!c.length)return;const j=c[Math.floor(R()*c.length)];infect(S,j,'prim',-1,R);log(S,'Nákaza bola skryto zavlečená do niektorého chovu. Kde? Zistíte, až keď ju chovateľ alebo veterinár odhalí.','','');base=base;render()};
+$('#bWbSeed').onclick=()=>{const R=rngF(Date.now());const bb=AREA_BB;const ob=OBCE.filter(o=>inArea(o,AREA));const o=ob[Math.floor(R()*ob.length)];
+  for(let i=0;i<3;i++)S.wb.push({x:o.x+(R()-.5)*6,y:o.y+(R()-.5)*6,d:S.day});wbFirstLog(o.x,o.y);render();openInc()};
+function upd(){const pD=+$('#pD').value,pV=Math.min(+$('#pV').value,100-pD);$('#pV').value=pV;$('#vD').textContent=pD;$('#vV').textContent=pV;$('#vS').textContent=100-pD-pV}
+$('#pD').oninput=upd;$('#pV').oninput=upd;
+[['kLoc','loc','vLoc'],['kWb','wb','vWbP'],['kWbS','wbS','vWbS'],['kTr','tr','vTr'],['kHu','hu','vHu'],['kDet','det','vDet'],['kLab','lab','vLab']].forEach(([id,k,v])=>{const el=$('#'+id);const f=()=>{PAR[k]=+el.value;$('#'+v).textContent=el.value};el.oninput=f;f()});
+
+/* oblasť */
+$('#area').innerHTML='<option value="SR">Celé Slovensko</option>'+KRAJE.map(k=>`<optgroup label="${esc(k.n)} kraj"><option value="K:${k.id}">${esc(k.n)} kraj – celý</option>${OKR.filter(o=>o.k===k.id).map(o=>`<option value="O:${o.id}">okres ${esc(o.n)}</option>`).join('')}</optgroup>`).join('');
+$('#area').value=AREA;
+$('#area').onchange=()=>{const a=$('#area').value;$('#nF').value=a==='SR'?1200:a.startsWith('K:')?400:150};
+
+/* opatrenia UI */
+const mRow=m=>`<label class="chk"><input type="checkbox" data-m="${m.k}" ${M[m.k]?'checked':''}><b>${esc(m.n)}<span class="tag${m.m?'':' opt'}">${m.m?'povinné':'voliteľné'}</span></b><small>${esc(m.d)}</small></label>`;
+$('#mMand').innerHTML=MEAS.filter(m=>m.m).map(mRow).join('');$('#mOpt').innerHTML=MEAS.filter(m=>!m.m).map(mRow).join('');
+$$('[data-m]').forEach(c=>c.onchange=()=>{M[c.dataset.m]=c.checked;if(S){log(S,`Zmena opatrení: „${MEAS.find(m=>m.k===c.dataset.m).n}“ ${c.checked?'zapnuté':'vypnuté'}.`,'','');render()}});
+function radii(){M.pz=+$('#rPz').value||3;M.sz=Math.max(M.pz,+$('#rSz').value||10);const w=[];if(M.pz<3)w.push('Ochranné pásmo pod 3 km je menšie ako minimum podľa prílohy V nar. 2020/687.');if(M.sz<10)w.push('Pásmo dohľadu pod 10 km je menšie ako minimum podľa prílohy V.');$('#rWarn').textContent=w.join(' ')}
+$('#rPz').oninput=radii;$('#rSz').oninput=radii;
+$('#cullD').oninput=()=>{M.cullD=+$('#cullD').value;$('#vCull').textContent=M.cullD};$('#vCull').textContent=M.cullD;
+
+/* karty */
+function tab(t){$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+t)}
+$$('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+/* RVPS dokument */
+$('#reg').addEventListener('click',e=>{const b=e.target.closest('[data-doc]');if(!b)return;const o=S.ob.find(x=>x.n===+b.dataset.doc);const g=F[o.j];
+  const vil=(r0,r1)=>OBCE.filter(v=>{const d=Math.hypot(v.x-g.x,v.y-g.y);return d<=r1&&d>r0}).map(v=>v.n+(v.o!==g.okres?' ('+v.o+')':'')).sort((a,b)=>a.localeCompare(b,'sk'));
+  const p=vil(-1,o.pz),z=vil(o.pz,o.sz);
+  $('#dlg h2').textContent='Cvičné opatrenia RVPS';$('#docTxt').textContent=`CVIČNÝ DOKUMENT – fiktívne údaje vytvorené simuláciou, nemá právne účinky.
+
+Regionálna veterinárna a potravinová správa príslušná pre okres ${g.okres}
+
+OPATRENIA NA ZDOLANIE AFRICKÉHO MORU OŠÍPANÝCH
+(deň simulácie ${o.conf})
+
+Dňa ${o.conf}. dňa simulácie bol národným referenčným laboratóriom potvrdený africký mor ošípaných v chove ${g.name}, reg. č. ${g.reg}, k. ú. ${g.obec}, okres ${g.okres} (ohnisko č. ${o.n}, ${fmt(g.pigs)} ošípaných).
+
+Právny základ: zákon č. 39/2007 Z. z. o veterinárnej starostlivosti v znení neskorších predpisov; nariadenie (EÚ) 2016/429; delegované nariadenie Komisie (EÚ) 2020/687; vykonávacie nariadenie Komisie (EÚ) 2023/594.
+
+1. V ohnisku sa nariaďuje usmrtenie všetkých ošípaných, ich neškodné odstránenie v kafilérii, predbežné a záverečné čistenie a dezinfekcia a epizootologické šetrenie vrátane vysledovania kontaktov.
+
+2. Ochranné pásmo s polomerom ${o.pz} km zahŕňa obce (${p.length}):
+${p.join(', ')||'—'}
+
+3. Pásmo dohľadu s polomerom ${o.sz} km zahŕňa obce (${z.length}):
+${z.join(', ')||'—'}
+
+4. V pásmach sa nariaďuje najmä:
+ a) súpis všetkých chovov ošípaných a počtu zvierat,
+ b) klinické prehliadky chovov úradným veterinárnym lekárom, v ochrannom pásme vo všetkých chovoch,
+ c) zákaz premiestňovania ošípaných z chovov a do chovov okrem premiestnení povolených RVPS,
+ d) zákaz premiestňovania mäsa, produktov, spermy, krmív a materiálov, ktoré môžu prenášať nákazu, okrem povolených výnimiek,
+ e) bezodkladné hlásenie každého úhynu alebo príznakov ochorenia RVPS,
+ f) dôsledné dodržiavanie biologickej bezpečnosti (dezinfekčné rohože, oddelený odev a obuv, zákaz kŕmenia kuchynským odpadom),
+ g) hlásenie domácej zabíjačky RVPS vopred.
+
+5. Opatrenia v ochrannom pásme trvajú minimálne 15 dní a v pásme dohľadu minimálne 30 dní od ukončenia predbežného čistenia a dezinfekcie ohniska (prílohy X a XI nar. 2020/687).
+
+Poznámka pre študentov: v praxi sa pásma vymedzujú podľa katastrálnych území. Zoznam obcí je tu približný (podľa polohy obce).`;
+  $('#dlg').showModal()});
+$('#dClose').onclick=()=>$('#dlg').close();
+$('#dCopy').onclick=()=>{navigator.clipboard.writeText($('#docTxt').textContent).then(()=>$('#dCopy').textContent='Skopírované',()=>$('#dCopy').textContent='Nepodarilo sa')};
+
+/* prognóza */
+$('#bMc').onclick=()=>{if(!S||!F.length)return;stop();const H=+$('#mcH').value,N=+$('#mcN').value;
+  const strat=[['Aktuálne nastavené opatrenia',{...M}],['Len povinné minimum',{...M,...Object.fromEntries(MEAS.map(m=>[m.k,!!m.m])),pz:3,sz:10}],['Bez opatrení',{...M,...Object.fromEntries(MEAS.map(m=>[m.k,false]))}]];
+  const res=strat.map(()=>[]);let done=0;const tot=N*3,b0=JSON.stringify(S);$('#bMc').disabled=true;
+  const chunk=()=>{for(let c=0;c<4&&done<tot;c++,done++){const si=Math.floor(done/N),r=done%N;const s=JSON.parse(b0);s.headless=true;s.mode='auto';s.asg=null;const R=rngF(r*2654435761+si);
+      const ob0=s.ob.length;for(let d=0;d<H;d++)step(s,strat[si][1],R);
+      res[si].push({ob:s.ob.length-ob0,inf:s.f.filter(f=>f.st>=1).length,last:Math.max(0,...s.ob.map(o=>o.conf)),cost:s.cost.cull+s.cost.cd+s.cost.zone,wb:s.wb.length})}
+    $('#mcBar').style.width=(100*done/tot)+'%';
+    if(done<tot)setTimeout(chunk,0);else{$('#bMc').disabled=false;show()}};
+  const q=(a,p)=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)+.5))]};
+  const show=()=>{$('#mcOut').innerHTML=`<p class="small">Horizont ${H} dní od dňa ${S.day}, ${N} behov na stratégiu. Medián [5.–95. percentil].</p><table class="stack"><thead><tr><th>Stratégia</th><th class="n">Nové ohniská</th><th class="n">P(≥ 5 ohnísk)</th><th class="n">Infikované chovy spolu</th><th class="n">Náklady</th></tr></thead><tbody>`+
+    strat.map((s,i)=>{const a=res[i];const o=a.map(x=>x.ob),fi=a.map(x=>x.inf),c=a.map(x=>x.cost);
+      return`<tr><td>${s[0]}</td><td class="n">${q(o,.5)} [${q(o,.05)}–${q(o,.95)}]</td><td class="n">${Math.round(100*o.filter(x=>x>=5).length/a.length)} %</td><td class="n">${q(fi,.5)} [${q(fi,.05)}–${q(fi,.95)}]</td><td class="n">${eur(q(c,.5))}</td></tr>`}).join('')+
+    `</tbody></table><p class="small mut">„Bez opatrení“ znamená, že sa ohniská nenahlasujú ďalej, chovy sa neusmrcujú a pásma sa nevymedzujú. Pri bez-opatreniach sú nižšie priame náklady na usmrtenie, ale nákaza sa šíri ďalej. Porovnajte aj infikované chovy.</p>`};
+  chunk()};
+
+/* legislatíva */
+$('#p-leg').innerHTML=`<h3>Kostra legislatívy pri AMO</h3>
+<table class="stack"><thead><tr><th>Predpis</th><th>Čo upravuje</th></tr></thead><tbody>
+<tr><td>Nariadenie (EÚ) 2016/429</td><td>Právny predpis o zdraví zvierat. Rámec pre kategorizáciu chorôb, hlásenie a tlmenie.</td></tr>
+<tr><td>Vyk. nar. (EÚ) 2018/1882</td><td>AMO je u bravčových druhov chorobou kategórie A, D a E.</td></tr>
+<tr><td>Del. nar. (EÚ) 2020/687</td><td>Opatrenia pri chorobách kategórie A. Čl. 21: reštrikčné pásmo (ochranné pásmo a pásmo dohľadu). Príloha V: AMO min. 3 km a 10 km. Príloha X: OP min. 15 dní + 15 dní dohľadu. Príloha XI: PD min. 30 dní. Čl. 63–66: infikovaná zóna pri diviakoch.</td></tr>
+<tr><td>Vyk. nar. (EÚ) 2023/594</td><td>Osobitné opatrenia pre AMO. Reštrikčné pásma I (blízkosť nákazy), II (diviaky), III (domáce ošípané) zapísané v prílohe I.</td></tr>
+<tr><td>Vyk. nar. (EÚ) 2020/2002</td><td>Hlásenie ohnísk Únii cez systém ADIS (prepojený s WAHIS).</td></tr>
+<tr><td>Zákon č. 39/2007 Z. z.</td><td>Zákon o veterinárnej starostlivosti. Kompetencie ŠVPS SR a RVPS, povinnosť hlásiť podozrenie.</td></tr>
+<tr><td>Pohotovostný plán a NEP</td><td>Pohotovostný plán ŠVPS SR pre AMO a národný eradikačný program AMO u diviakov.</td></tr>
+</tbody></table>
+<h3>Kto čo robí</h3>
+<table class="stack"><tbody>
+<tr><td>Chovateľ, súkromný veterinár</td><td>Hlási podozrenie RVPS (úhyny, horúčka, krvácaniny).</td></tr>
+<tr><td>RVPS</td><td>Úradný veterinár: prehliadka, odber vzoriek, obmedzenia v chove, opatrenia v pásmach.</td></tr>
+<tr><td>Národné referenčné laboratórium (Zvolen)</td><td>Laboratórne potvrdenie (PCR, ELISA).</td></tr>
+<tr><td>ŠVPS SR</td><td>Koordinácia, krízový štáb, hlásenie do ADIS a WAHIS, komunikácia s Komisiou.</td></tr>
+<tr><td>Európska komisia</td><td>Regionalizácia: zapisuje reštrikčné pásma podľa nar. 2023/594.</td></tr>
+</tbody></table>
+<p class="small mut">Vakcinácia nie je súčasťou opatrení. Chovateľom možno poskytnúť náhradu nákladov a strát spôsobených nariadenými opatreniami. Overte vždy aktuálne znenie predpisov (slov-lex.sk, eur-lex.europa.eu, svps.sk).</p>`;
+
+/* úlohy */
+const PRE=[
+ {n:'A. Komerčný chov na strednom Slovensku',a:'Žiar nad Hronom',nF:160,pD:65,pV:12,seed:11,set:()=>{const c=S.f.map((f,j)=>j).filter(j=>F[j].t==='V').sort((a,b)=>F[b].pigs-F[a].pigs);if(c.length)infect(S,c[0],'prim',-1,rngF(3))},
+  q:'Nákaza je skryto v najväčšom veľkochove. Zapnite „Skutočný stav“ a sledujte, koľko dní trvá od infekcie po prvé podozrenie. Koľko chovov sa nakazí, kým ju úrady odhalia? Uložte bod pri potvrdení, potom porovnajte beh s oneskoreným usmrtením (7 dní) a s 2 dňami.'},
+ {n:'B. Diviaky a drobnochovy na východe',a:'Trebišov',nF:220,pD:88,pV:3,seed:5,set:()=>{const ob=OBCE.filter(o=>o.o==='Trebišov').sort((a,b)=>b.y-a.y).slice(0,6);ob.forEach(o=>S.wb.push({x:o.x,y:o.y,d:0}));wbFirstLog(ob[0].x,ob[0].y)},
+  q:'Na juhu okresu sú nálezy AMO u diviakov. Nechajte bežať 120 dní. Potom zopakujte (Reset) so zapnutou biologickou bezpečnosťou a odstrelom diviakov. Ako sa zmenil počet ohnísk v drobnochovoch? Prečo sú drobnochovy najzraniteľnejšie?'},
+ {n:'C. Obchodná sieť v Nitrianskom kraji',a:'K:4',nF:420,pD:55,pV:15,seed:21,set:()=>{const c=S.f.map((f,j)=>j).filter(j=>F[j].t==='S');if(c.length)infect(S,c[Math.floor(c.length/2)],'prim',-1,rngF(9))},
+  q:'Nákaza vstúpila do stredného chovu napojeného na obchod. Zvýšte intenzitu obchodu na 2,5. Sledujte vzdialené ohniská (presuny). Porovnajte beh s vypnutým a zapnutým vysledovaním kontaktov a preventívnym usmrtením. Čo hovorí register ohnísk o zdroji?'}
+];
+$('#p-ulohy').innerHTML=`<div id="stuBox"><h3>Moje úlohy</h3>
+  <div class="fld"><span>Vaše meno (uvidí ho učiteľ pri výsledku)</span><input id="stName" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px" autocomplete="name"></div>
+  <div class="warn" id="stMsg"></div>
+  <div id="stuList"><p class="small mut">Načítavam úlohy…</p></div>
+  <details id="stCodeD"><summary><b>Spustiť z kódu od učiteľa</b></summary><textarea id="stCode" rows="3" style="width:100%;font:13px monospace;border:1px solid var(--line);padding:8px;margin-top:6px"></textarea><button id="stCodeGo">Spustiť úlohu</button></details></div>
+  <h3>Cvičné scenáre</h3><p class="small">Voľné cvičenie. Fungujú v oboch režimoch (pozri prepínač Režim hore). Každý scenár vygeneruje rovnaké chovy pre všetkých (rovnaký seed).</p>`+
+  PRE.map((p,i)=>`<div class="card"><h2>${esc(p.n)}</h2><p class="small">${esc(p.q)}</p><button class="pri" data-pre="${i}">Načítať scenár</button></div>`).join('')+
+  `<h3>Otázky na diskusiu</h3><ol class="tasks small">
+  <li>Prečo sa pri AMO nepoužíva vakcinácia a čím sa to líši od iných chorôb kategórie A?</li>
+  <li>Zmenšite ochranné pásmo na 1 km. Čo sa stane? Prečo legislatíva stanovuje minimálny polomer?</li>
+  <li>V prognóze porovnajte „Len povinné minimum“ a „Bez opatrení“. Prečo môžu byť priame náklady bez opatrení nižšie, a predsa ide o horšiu stratégiu?</li>
+  <li>Otvorte cvičné opatrenia RVPS pri niektorom ohnisku. Ktoré obce sú v pásmach a ako by ste ich vymedzili podľa katastrov?</li>
+  <li>Aký je rozdiel medzi reštrikčným pásmom II a III podľa nar. 2023/594?</li></ol>`;
+$('#p-ulohy').addEventListener('click',e=>{
+  const ab=e.target.closest('[data-asg]');if(ab){const a=ASG.find(x=>x.id===ab.dataset.asg);if(a)startAsg(a);return}
+  if(e.target.id==='stCodeGo'){try{startAsg(asgFromCode($('#stCode').value))}catch(err){$('#stMsg').textContent='Kód úlohy nie je platný.'}return}
+  const b=e.target.closest('[data-pre]');if(!b)return;const p=PRE[+b.dataset.pre];
+  const ok=p.a.startsWith('K:')?p.a:'O:'+okrByName[p.a].id;$('#area').value=ok;$('#nF').value=p.nF;$('#pD').value=p.pD;$('#pV').value=p.pV;$('#seed').value=p.seed;upd();
+  doGen();p.set();base=clone(S);log(S,`Načítaný scenár ${p.n}.`,'','');render();tab('scen')});
+
+/* štart */
+/* ---------- režim ---------- */
+const curMode=()=>$('#mode').value;
+function syncMode(){const sm=curMode()==='student';$('#smNote').hidden=!sm;$('#mFs').disabled=sm;$('#mFs2').disabled=sm}
+$('#mode').onchange=()=>{syncMode();if(S&&!S.asg){S.mode=curMode();if(base)base.mode=S.mode;log(S,S.mode==='student'?'Režim: študent rozhoduje sám. Pri každom podozrení a ohnisku sa otvorí okno s rozhodnutím.':'Režim: opatrenia sa uplatňujú automaticky.','','');render()}};
+
+/* ---------- okno rozhodnutia ---------- */
+const incD=$('#inc');let curInc=null,incRes=null;
+function shuffleFor(inc,arr){const R=rngF(hashS(inc.id));return arr.map(x=>[R(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
+function openInc(){if(!S||incD.open)return;const inc=openIncs()[0];if(!inc)return;curInc=inc;incRes=null;stop();
+  const g=inc.j>=0?F[inc.j]:null,o=g?S.ob.find(x=>x.j===inc.j):null;
+  $('#incT').textContent=INC_T[inc.k]+(inc.again?' – stále nevyriešené':'');$('#incN').textContent='deň '+S.day;
+  let head='';
+  if(g)head=`<p><b>${esc(g.name)}</b>, ${esc(g.obec)} (okres ${esc(g.okres)}) · ${TYP[g.t].n}, ${fmt(g.pigs)} ošípaných${o?` · ohnisko č. ${o.n}`:''}</p>`;
+  if(inc.k==='sus')head+=`<p class="small">Chovateľ hlási ${g.t==='D'?'úhyn ošípaných a nechutenstvo':'zvýšené úhyny, horúčku a krvácaniny na koži'}. Ste úradný veterinárny lekár RVPS. Čo nariadite?</p>`;
+  if(inc.k==='conf')head+=`<p class="small">Národné referenčné laboratórium potvrdilo AMO. Ako koordinátor krízového štábu rozhodnite o opatreniach.${o&&o.cull!=null?' Usmrtenie je už nariadené.':''}</p>`;
+  if(inc.k==='post')head+='<p class="small">Ošípané sú usmrtené a odvezené do kafilérie. Čo ďalej s objektom?</p>';
+  if(inc.k==='wb')head+=`<p><b>Nález pri obci ${esc(inc.obec||'')}</b></p><p class="small">Poľovník našiel uhynutého diviaka, laboratórium potvrdilo AMO. Ako postupujete?</p>`;
+  const opts=shuffleFor(inc,OPT[inc.k]);
+  $('#incB').innerHTML=head+opts.map(([k,,txt])=>`<label class="opt" data-k="${k}"><input type="checkbox" value="${k}"><span>${esc(txt)}</span>${k==='zones'&&inc.k==='conf'?`<span class="rad"><label>OP (km)<input type="number" id="iPz" min="0.5" step="0.5" value="3"></label><label>PD (km)<input type="number" id="iSz" min="1" step="1" value="10"></label></span>`:''}<small></small></label>`).join('');
+  $('#incOk').textContent='Nariadiť';$('#incHint').textContent='Vyberte všetky kroky, ktoré nariadite. Nesprávne kroky ubúdajú body.';
+  incD.showModal();SFX.alert(inc.k)}
+$('#incOk').onclick=()=>{
+  if(incRes){incD.close();curInc=null;incRes=null;render();if(openIncs().length)openInc();return}
+  const ch=$$('#incB input[type=checkbox]:checked').map(c=>c.value);
+  const rad={pz:+($('#iPz')?$('#iPz').value:3)||3,sz:+($('#iSz')?$('#iSz').value:10)||10};
+  incRes=applyDecision(S,curInc,ch,rad,rngF(hashS(curInc.id+'x')));
+  incRes.fb.forEach(x=>{const el=$(`#incB .opt[data-k="${x.k}"]`);if(!el)return;el.querySelector('input').disabled=true;
+    const sm=el.querySelector('small');sm.innerHTML=`<span class="mk">${x.good&&x.c?'✓ Správne. ':!x.good&&x.c?'✗ Nesprávne. ':x.good?'Chýba: ':'Správne vynechané. '}</span>${esc(x.exp)}`;
+    el.classList.add(x.good&&x.c?'good':x.c?'badc':x.good?'miss':'x')});
+  $('#incHint').innerHTML=`Body: <b>${incRes.pts} / ${incRes.max}</b>${incRes.extra?' · '+esc(incRes.extra):''}`;
+  $('#incOk').textContent='Pokračovať';if(incRes.pts===incRes.max&&!incRes.bad)SFX.good();else if(incRes.pts===0)SFX.bad();else SFX.mixed();render()};
+incD.addEventListener('cancel',e=>e.preventDefault());
+$('#asgOpen').onclick=()=>{openInc();if(!openIncs().length)$('#asgOpen').textContent='Žiadne otvorené rozhodnutia'};
+
+/* ---------- úlohy od učiteľa ---------- */
+let db=null,user=null,uid=null,canEd=false,ASG=[],SUBS=[],CODES=[];
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const lsJ=k=>{try{return JSON.parse(LS.get(k)||'[]')}catch(e){return[]}};const lsW=(k,v)=>LS.set(k,JSON.stringify(v));
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
+function asgBar(){const a=S&&S.asg;$('#asgbar').hidden=!a;$('#truth').disabled=!!(a&&!a.ended);if(a&&!a.ended&&$('#truth').checked){$('#truth').checked=false;$('#lgTruth').hidden=true}
+  if(!a)return;$('#asgT').textContent=a.title;$('#asgD').textContent=`deň ${S.day} z ${a.days}`;$('#asgS').textContent=`body ${S.score.p} / ${S.score.max}`;$('#asgOpen').textContent=openIncs().length?`Otvorené rozhodnutia (${openIncs().length})`:'Otvorené rozhodnutia'}
+function startAsg(a){stop();if(!$('#stName').value.trim()){$('#stName').focus();$('#stMsg').textContent='Najprv zadajte svoje meno.';tab('ulohy');return}
+  $('#area').value=a.area;$('#nF').value=a.nF;$('#pD').value=a.pD;$('#pV').value=a.pV;upd();
+  const seed=a.same?a.seed:(a.seed+hashS(uid||'x'))%1000000;$('#seed').value=seed;$('#mode').value='student';syncMode();
+  doGen();S.asg={id:a.id,title:a.title,days:a.days,events:(a.events||[]).slice(),seed,note:a.note||''};
+  log(S,`Začatá úloha „${a.title}“. ${a.note||''}`,'','');base=clone(S);render();tab('scen');
+  $('#docTxt').textContent=`${a.title}\n\n${a.note||''}\n\nOblasť: ${areaName(a.area)} · trvanie ${a.days} dní simulácie.\n\nAko to funguje: spustite simuláciu tlačidlom Spustiť. Keď nastane udalosť (podozrenie, potvrdené ohnisko, nález u diviaka), simulácia sa zastaví a vy rozhodnete, čo nariadite. Za správne kroky dostanete body, nesprávne body uberajú. Výsledok ovplyvní aj to, ako sa nákaza ďalej šíri.`;
+  $('#dlg h2').textContent='Zadanie úlohy';$('#dlg').showModal()}
+function result(){const a=S.asg;return{v:1,aid:a.id,title:a.title,name:$('#stName').value.trim(),p:S.score.p,max:S.score.max,pct:S.score.max?Math.round(100*S.score.p/S.score.max):0,
+  ob:S.ob.length,inf:S.f.filter(f=>f.tInf!=null).length,pigs:S.cost.pigs,cost:Math.round(S.cost.cull+S.cost.cd+S.cost.zone),wb:S.wb.length,day:S.day,ndec:S.dec.length,
+  bad:S.dec.reduce((t,x)=>t+x.bad,0),miss:S.dec.reduce((t,x)=>t+x.miss,0),at:new Date().toISOString()}}
+function finishAsg(){if(!S.asg)return;stop();S.asg.ended=1;const r=result();const code='AMOV.'+enc(r);
+  $('#dlg h2').textContent='Výsledok úlohy';
+  $('#docTxt').textContent=`${r.title}\nŠtudent: ${r.name}\n\nRozhodnutia: ${r.p} / ${r.max} bodov (${r.pct} %), ${r.ndec} rozhodnutí, ${r.bad} nesprávnych krokov, ${r.miss} vynechaných správnych krokov.\nPotvrdené ohniská: ${r.ob} · infikované chovy spolu (skutočnosť): ${r.inf}\nUsmrtené ošípané: ${fmt(r.pigs)} · nálezy u diviakov: ${r.wb}\nNáklady (ilustratívne): ${eur(r.cost)}\n\n${db?'Výsledok sa odosiela učiteľovi…':'Výsledok sa nedá odoslať automaticky.'} Ak sa odoslanie nepodarí, skopírujte tento kód a pošlite ho učiteľovi:\n\n${code}`;
+  $('#dlg').showModal();SFX.end();render();submit(r,code)}
+async function submit(r,code){const note=t=>{$('#docTxt').textContent=$('#docTxt').textContent.replace(/Výsledok sa odosiela učiteľovi…|Výsledok sa nedá odoslať automaticky\./,t)};
+  if(!db||!uid)return note('Výsledok sa nedá odoslať automaticky.');
+  try{const ref=db.doc('submissions/'+uid);const cur=await ref.get();const res=Object.assign({},cur.exists?(cur.data().results||{}):{});res[r.aid]=r;await ref.set({name:r.name,results:res});note('Výsledok bol odoslaný učiteľovi.')}
+  catch(e){note('Automatické odoslanie nie je pre váš účet povolené.')}}
+$('#asgEnd').onclick=()=>finishAsg();
+
+/* študentský panel */
+function stuView(){const box=$('#stuBox');if(!box)return;
+  const list=ASG.filter(a=>a.active!==false);
+  $('#stuList').innerHTML=list.length?list.map(a=>`<div class="card"><h2>${esc(a.title)}</h2><p class="small">${esc(a.note||'')}</p><p class="small mut">${esc(areaName(a.area))} · ${a.days} dní · zavlečenia: ${(a.events||[]).length}</p><button class="pri" data-asg="${esc(a.id)}">Začať úlohu</button></div>`).join('')
+    :`<p class="small mut">${db?'Učiteľ zatiaľ nezverejnil žiadnu úlohu.':'Úlohu spustíte z kódu, ktorý vám poslal učiteľ (nižšie).'}</p>`}
+function asgFromCode(t){t=t.trim();if(!t.startsWith('AMOU.'))throw 0;const a=dec(t.slice(5));a.id=a.id||('k'+hashS(t));return a}
+
+/* učiteľský panel */
+const EVT={farm:'skryté zavlečenie do komerčného chovu',farmD:'skryté zavlečenie do drobnochovu',sus:'hlásené podozrenie v náhodnom chove',wb:'nález AMO u diviaka'};
+let evRows=[{day:0,type:'farm'}];
+function evRowsView(){$('#evRows').innerHTML=evRows.map((e,i)=>`<div class="row"><label class="fld" style="flex:0 0 90px"><span>Deň</span><input type="number" min="0" value="${e.day}" data-evd="${i}"></label><label class="fld"><span>Udalosť</span><select data-evt="${i}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.type?'selected':''}>${v}</option>`).join('')}</select></label><button data-evx="${i}" aria-label="Odstrániť">×</button></div>`).join('')}
+function newAsgObj(){const ev=evRows.map((e,i)=>({id:'e'+i+'-'+Date.now().toString(36),day:Math.max(0,+e.day||0),type:e.type}));
+  return{title:$('#aTitle').value.trim()||'Úloha AMO',note:$('#aNote').value.trim(),area:$('#area').value,nF:+$('#nF').value||150,pD:+$('#pD').value,pV:+$('#pV').value,seed:+$('#seed').value||1,days:Math.max(14,+$('#aDays').value||60),same:$('#aSame').checked,events:ev,active:true,created:new Date().toISOString()}}
+function resRows(aid){const rows=[];SUBS.forEach(s=>{const r=(s.results||{})[aid];if(r)rows.push(r)});CODES.forEach(r=>{if(r.aid===aid&&!rows.some(x=>x.name===r.name&&x.at===r.at))rows.push(r)});return rows.sort((a,b)=>b.pct-a.pct)}
+function ucView(){const box=$('#ucList');if(!box)return;
+  box.innerHTML=ASG.length?ASG.map(a=>{const rows=resRows(a.id);return`<div class="card"><h2>${esc(a.title)}</h2>
+   <p class="small mut">${esc(areaName(a.area))} · ${a.nF} chovov · ${a.days} dní · ${a.same?'rovnaký scenár pre všetkých':'iný scenár pre každého'} · ${a.active===false?'<b>uzavretá</b>':'aktívna'}</p>
+   <p class="small">Udalosti: ${(a.events||[]).map(e=>`${e.day===-1?'hneď':'deň '+e.day}: ${EVT[e.type]||''}`).map(esc).join('; ')||'—'}</p>
+   ${db?'':'<!--'}<div class="row"><select data-addt="${esc(a.id)}">${Object.entries(EVT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><button data-add="${esc(a.id)}">Pridať teraz všetkým</button></div>${db?'':'-->'}
+   <div class="row"><button data-try="${esc(a.id)}">Vyskúšať ako študent</button><button data-code="${esc(a.id)}">Kód úlohy</button><button data-act="${esc(a.id)}">${a.active===false?'Znovu otvoriť':'Uzavrieť'}</button></div>
+   <h3>Výsledky (${rows.length})</h3>${rows.length?`<table class="stack"><thead><tr><th>Študent</th><th class="n">Body</th><th class="n">Ohniská</th><th class="n">Usmrtené ks</th><th class="n">Náklady</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name||'?')}</td><td class="n">${r.p}/${r.max} (${r.pct} %)</td><td class="n">${r.ob}</td><td class="n">${fmt(r.pigs)}</td><td class="n">${eur(r.cost)}</td></tr>`).join('')}</tbody></table>`:'<p class="small mut">Zatiaľ nikto neodovzdal.</p>'}</div>`}).join('')
+   :`<p class="small mut">${db?'Zatiaľ žiadne zverejnené úlohy.':'Databáza nie je dostupná. Úlohy môžete rozdávať ako kód.'}</p>`}
+function ucInit(){$('#p-ucitel').innerHTML=`<h3>Nová úloha pre študentov</h3>
+  <p class="small">Úloha použije aktuálnu oblasť a nastavenie chovov zo záložky Scenár (<b id="ucArea"></b>).</p>
+  <div class="fld"><span>Názov</span><input id="aTitle" value="AMO – zásah v okrese" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px"></div>
+  <div class="fld"><span>Pokyny pre študentov</span><textarea id="aNote" rows="3" style="font:inherit;font-size:15px;border:1px solid var(--line);padding:8px">Ste úradný veterinárny lekár RVPS. Riaďte zásah podľa platnej legislatívy a zabráňte šíreniu nákazy.</textarea></div>
+  <div class="row"><label class="fld"><span>Trvanie (dni simulácie)</span><input type="number" id="aDays" value="60" min="14"></label><label class="chk" style="border:0;flex:1 1 160px"><input type="checkbox" id="aSame" checked><b>Rovnaký scenár pre všetkých</b><small>Inak má každý študent iné náhodné chovy a zavlečenia.</small></label></div>
+  <h3>Udalosti</h3><div id="evRows"></div><button id="evAdd">+ Pridať udalosť</button>
+  <div class="row" style="margin-top:14px"><button class="pri" id="aPub">${db?'Zverejniť študentom':'Uložiť a zobraziť kód úlohy'}</button>${db?'<button id="aCode">Iba kód úlohy</button>':''}</div>
+  ${db?'':'<p class="small mut">Úlohy a výsledky sa ukladajú v tomto prehliadači. Študentom rozošlite kód úlohy, oni vám pošlú kód výsledku.</p>'}
+  <div class="warn" id="ucMsg"></div>
+  <h3>Zverejnené úlohy a výsledky</h3><div id="ucList"></div>
+  <h3>Vložiť kódy výsledkov</h3><p class="small">Študenti, ktorým sa výsledok neodoslal, vám pošlú kód. Vložte jeden alebo viac (každý na nový riadok).</p>
+  <textarea id="resIn" rows="3" style="width:100%;font:13px monospace;border:1px solid var(--line);padding:8px"></textarea><button id="resAdd">Pridať výsledky</button>
+  ${BACKEND==='fb'?'<p style="margin-top:16px"><button id="fbOut">Odhlásiť učiteľa</button></p>':''}
+  ${BACKEND==='fb'?'<!--':''}<details style="margin-top:16px"><summary><b>Zmena hesla učiteľa</b></summary><p class="small">Zadajte nové heslo. Vygenerovaný riadok vložte do súboru index.html namiesto riadku, ktorý začína <code>const UCITEL_HASH</code>.</p><input id="pwNew" type="password" style="min-height:40px;border:1px solid var(--line);padding:0 8px;font-size:16px"> <button id="pwGen">Vygenerovať</button><pre id="pwOut" class="small" style="white-space:pre-wrap"></pre></details>${BACKEND==='fb'?'-->':''}`;
+  evRowsView();ucView();$('#ucArea').textContent=areaName($('#area').value)+', '+$('#nF').value+' chovov, seed '+$('#seed').value;
+  $('#p-ucitel').addEventListener('input',e=>{const t=e.target;if(t.dataset.evd!=null)evRows[+t.dataset.evd].day=+t.value;if(t.dataset.evt!=null)evRows[+t.dataset.evt].type=t.value});
+  $('#p-ucitel').addEventListener('change',e=>{const t=e.target;if(t.dataset.evt!=null)evRows[+t.dataset.evt].type=t.value});
+  $('#p-ucitel').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const msg=x=>$('#ucMsg').textContent=x;
+    if(t.id==='fbOut'){await fbAuth.signOut();canEd=false;db=null;unsubs.forEach(f=>f());unsubs=[];location.reload();return}
+    if(t.id==='pwGen'){$('#pwOut').textContent=`const UCITEL_HASH='${hashS('amo:'+$('#pwNew').value).toString(36)}';`}
+    if(t.id==='evAdd'){evRows.push({day:14,type:'wb'});evRowsView()}
+    if(t.dataset.evx!=null){evRows.splice(+t.dataset.evx,1);evRowsView()}
+    if(t.id==='aCode'){const a=newAsgObj();a.id='k'+Date.now().toString(36);showCode('Kód úlohy',a)}
+    if(t.id==='aPub'&&!db){const a=newAsgObj();a.id='k'+Date.now().toString(36);ASG.unshift(a);lsW('amo-asg',ASG);ucView();showCode('Kód úlohy',a);return}
+    if(t.id==='aPub'){try{const a=newAsgObj();await db.collection('assignments').add(a);msg('Úloha zverejnená. Študenti ju uvidia v záložke Úlohy.')}catch(err){msg('Zverejnenie zlyhalo: '+(err&&err.code||''))}}
+    const id=t.dataset.add||t.dataset.try||t.dataset.code||t.dataset.act;const a=id&&ASG.find(x=>x.id===id);
+    if(t.dataset.add&&a&&db){const typ=$(`[data-addt="${CSS.escape(id)}"]`).value;try{await db.doc('assignments/'+id).update({events:[...(a.events||[]),{id:'n'+Date.now().toString(36),day:-1,type:typ}]});msg('Udalosť pridaná. Študentom, ktorí úlohu práve riešia, sa objaví v najbližší deň simulácie.')}catch(err){msg('Nepodarilo sa: '+(err&&err.code||''))}}
+    if(t.dataset.try&&a){if(!$('#stName').value.trim())$('#stName').value='Učiteľ (test)';startAsg(a)}
+    if(t.dataset.code&&a)showCode('Kód úlohy',a);
+    if(t.dataset.act&&a&&!db){a.active=a.active===false;lsW('amo-asg',ASG);ucView()}
+    if(t.dataset.act&&a&&db){try{await db.doc('assignments/'+id).update({active:a.active===false})}catch(err){msg('Nepodarilo sa: '+(err&&err.code||''))}}
+    if(t.id==='resAdd'){let ok=0;for(const line of $('#resIn').value.split(/\s+/)){if(!line.startsWith('AMOV.'))continue;try{const r=dec(line.slice(5));CODES.push(r);ok++;if(db)await db.collection('codes').add(r);else lsW('amo-codes',CODES)}catch(err){}}msg(`Pridaných výsledkov: ${ok}.`);$('#resIn').value='';ucView()}
+  })}
+function showCode(title,a){const o=Object.assign({},a);delete o.created;$('#dlg h2').textContent=title;$('#docTxt').textContent='Pošlite študentom tento kód. Vložia ho v záložke Úlohy → „Spustiť z kódu“.\n\nAMOU.'+enc(o);$('#dlg').showModal()}
+
+/* databáza: Firebase (vlastný web), Claude (artefakt) alebo bez databázy (kódy) */
+let BACKEND='none',fbAuth=null,unsubs=[];
+let dbReadyRes;const dbReady=new Promise(r=>dbReadyRes=r);
+async function initDb(){try{await initDb2()}catch(e){}finally{dbReadyRes()}}
+function loadJs(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+async function initDb2(){
+  const cfg=window.FIREBASE_CONFIG;
+  if(cfg&&cfg.apiKey){
+    try{const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+      await loadJs(B+'firebase-app-compat.js');await Promise.all([loadJs(B+'firebase-auth-compat.js'),loadJs(B+'firebase-firestore-compat.js')]);
+      if(!firebase.apps.length)firebase.initializeApp(cfg);fbAuth=firebase.auth();BACKEND='fb';
+      $('#lgEmailW').hidden=false;
+      const u=await new Promise(r=>{const un=fbAuth.onAuthStateChanged(x=>{un();r(x)})});
+      if(u)await fbSignedIn(u);else{stuView();ucView()}
+      return}catch(e){BACKEND='none';console.warn('Firebase sa nepodarilo načítať',e)}
+  }
+  try{if(window.claude&&window.claude.use){
+    [user,db]=await Promise.all([window.claude.use('user'),window.claude.use('db')]);if(db)BACKEND='claude'}
+    if(user){try{uid=await user.id()}catch(e){}try{canEd=!!(await user.canEdit())}catch(e){}}
+  }catch(e){db=null}
+  if(!uid){uid=LS.get('amo-uid');if(!uid){uid='u'+Math.random().toString(36).slice(2,10);LS.set('amo-uid',uid)}}
+  if(!db){ASG=lsJ('amo-asg');CODES=lsJ('amo-codes');stuView();ucView();$('#stCodeD')&&($('#stCodeD').open=true);return}
+  startSubs();
+}
+async function fbSignedIn(u){uid=u.uid;canEd=!!(u.email&&window.UCITEL_EMAIL&&u.email.toLowerCase()===String(window.UCITEL_EMAIL).toLowerCase());db=firebase.firestore();startSubs()}
+function startSubs(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];
+  const tm=setTimeout(()=>{$('#stuList').innerHTML='<p class="small mut">Zoznam úloh sa zatiaľ nepodarilo načítať. Úlohu môžete spustiť z kódu.</p>'},10000);
+  unsubs.push(db.collection('assignments').onSnapshot(snap=>{clearTimeout(tm);ASG=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+    if(S&&S.asg){const a=ASG.find(x=>x.id===S.asg.id);if(a){const known=new Set(S.asg.events.map(e=>e.id));(a.events||[]).forEach(e=>{if(!known.has(e.id)){S.asg.events.push(e);if(e.day===-1)SFX.alert()}})}}
+    stuView();ucView()},()=>{clearTimeout(tm);stuView()}));
+  if(canEd){unsubs.push(db.collection('submissions').onSnapshot(s=>{SUBS=s.docs.map(d=>d.data());ucView()},()=>{}));
+    unsubs.push(db.collection('codes').onSnapshot(s=>{CODES=s.docs.map(d=>d.data());ucView()},()=>{}))}
+}
+async function fbStudent(){if(BACKEND!=='fb'||fbAuth.currentUser)return;
+  try{const r=await fbAuth.signInAnonymously();await fbSignedIn(r.user)}catch(e){$('#stMsg').textContent='Prihlásenie študenta zlyhalo. Úlohu môžete spustiť z kódu.'}}
+async function fbTeacher(email,pw){const r=await fbAuth.signInWithEmailAndPassword(email,pw);await fbSignedIn(r.user);return canEd}
+
+/* ---------- zvuk: všetko generované v prehliadači (Web Audio) ---------- */
+const SFX={ctx:null,fx:LS.get('amo-fx')!=='0',mus:LS.get('amo-mus')!=='0',mG:null,fG:null,drone:null,pulseT:null,pingT:null,
+  init(){if(!this.ctx){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ctx=new C();
+      this.fG=this.ctx.createGain();this.fG.gain.value=.5;this.fG.connect(this.ctx.destination);
+      this.mG=this.ctx.createGain();this.mG.gain.value=0;this.mG.connect(this.ctx.destination);this.buildDrone()}catch(e){this.ctx=null;return}}
+    if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});this.applyMus()},
+  buildDrone(){const c=this.ctx,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;lp.Q.value=4;lp.connect(this.mG);
+    [[55,'sawtooth',.18],[55.4,'sawtooth',.18],[82.4,'triangle',.16],[110.3,'sine',.08]].forEach(([f,t,v])=>{const o=c.createOscillator(),g=c.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(lp);o.start()});
+    const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=.07;lg.gain.value=260;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();this.drone=lp},
+  applyMus(){if(!this.ctx)return;const t=this.ctx.currentTime;this.mG.gain.cancelScheduledValues(t);this.mG.gain.setTargetAtTime(this.mus?.11:0,t,.8)},
+  tone(f,d,o={}){if(!this.fx||!this.ctx)return;const c=this.ctx,t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();
+    osc.type=o.type||'sine';osc.frequency.setValueAtTime(f,t);if(o.to)osc.frequency.exponentialRampToValueAtTime(o.to,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.v||.3,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+d);
+    osc.connect(g);g.connect(o.bus||this.fG);osc.start(t);osc.stop(t+d+.05)},
+  ping(){this.tone(1320,.9,{v:.18});this.tone(1320,.6,{v:.05,at:.28})},
+  click(){this.tone(1800,.04,{type:'square',v:.06})},
+  alert(k){if(k==='conf'){[0,.32,.64].forEach(a=>{this.tone(740,.26,{type:'square',v:.13,at:a});this.tone(554,.26,{type:'square',v:.1,at:a+.14})})}
+    else if(k==='wb'){this.tone(196,.7,{type:'triangle',v:.3,to:147});this.tone(392,.4,{v:.1,at:.1})}
+    else{this.tone(880,.18,{type:'square',v:.1});this.tone(660,.3,{type:'square',v:.1,at:.2})}},
+  good(){[523,659,784,1047].forEach((f,i)=>this.tone(f,.35,{type:'triangle',v:.18,at:i*.09}))},
+  mixed(){this.tone(523,.3,{type:'triangle',v:.16});this.tone(494,.4,{type:'triangle',v:.16,at:.18})},
+  bad(){this.tone(156,.5,{type:'sawtooth',v:.14,to:110});this.tone(147,.5,{type:'square',v:.06})},
+  newOb(){this.tone(440,.5,{type:'sawtooth',v:.08,to:220})},
+  end(){[392,523,659,784].forEach((f,i)=>this.tone(f,.6,{type:'triangle',v:.17,at:i*.16}))},
+  running(on){clearInterval(this.pulseT);this.pulseT=null;if(!on)return;
+    this.pulseT=setInterval(()=>{if(!this.mus||!this.ctx)return;this.tone(62,.22,{v:.35,to:42,bus:this.mG});this.tone(62,.18,{v:.2,to:44,at:.28,bus:this.mG})},1100)},
+  landing(on){clearInterval(this.pingT);this.pingT=null;if(on)this.pingT=setInterval(()=>{if(!$('#landing').hidden)this.ping()},5500)}
+};
+function sndUI(){$$('.sMus').forEach(b=>{b.textContent='Hudba: '+(SFX.mus?'zap.':'vyp.');b.setAttribute('aria-pressed',SFX.mus)});$$('.sFx').forEach(b=>{b.textContent='Efekty: '+(SFX.fx?'zap.':'vyp.');b.setAttribute('aria-pressed',SFX.fx)})}
+document.addEventListener('click',e=>{const m=e.target.closest('.sMus'),f=e.target.closest('.sFx');
+  if(m){SFX.mus=!SFX.mus;LS.set('amo-mus',SFX.mus?'1':'0');SFX.init();SFX.applyMus()}
+  if(f){SFX.fx=!SFX.fx;LS.set('amo-fx',SFX.fx?'1':'0');SFX.init();if(SFX.fx)SFX.click()}
+  if(m||f)sndUI()});
+window.SFXready=true;
+let sndStarted=false;
+document.addEventListener('pointerdown',()=>{if(sndStarted)return;sndStarted=true;SFX.init();SFX.landing(true);if(!$('#landing').hidden)SFX.ping()},{capture:true});
+
+/* ---------- úvodná stránka ---------- */
+const UCITEL_HASH='bqfo4o';
+let role=null,ucReady=false;
+function radar(){const s=$('#radar');const K=430/435;let o='';
+  o+='<defs><radialGradient id="rg" r="1"><stop offset="0" stop-color="#16222a"/><stop offset="1" stop-color="#0b0e11"/></radialGradient><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8102e" stop-opacity="0"/><stop offset="1" stop-color="#c8102e" stop-opacity=".55"/></linearGradient><clipPath id="rc"><circle r="210"/></clipPath></defs>';
+  o+='<circle r="210" fill="url(#rg)" stroke="#2c363e"/>';
+  [52,105,158].forEach(r=>o+=`<circle r="${r}" fill="none" stroke="#24303a" stroke-dasharray="2 4"/>`);
+  for(let a=0;a<360;a+=10){const R1=a%30?204:196,c=Math.cos(a*Math.PI/180),sn=Math.sin(a*Math.PI/180);o+=`<line x1="${(c*R1).toFixed(1)}" y1="${(sn*R1).toFixed(1)}" x2="${(c*210).toFixed(1)}" y2="${(sn*210).toFixed(1)}" stroke="#3a4650"/>`}
+  o+='<line x1="-210" x2="210" stroke="#1f2a33"/><line y1="-210" y2="210" stroke="#1f2a33"/>';
+  const tx=-215*K,ty=-110*K;
+  o+=`<g clip-path="url(#rc)"><g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${K})">${OKR.map(k=>`<path d="${k.d}" fill="none" stroke="#2a3843" stroke-width=".6"/>`).join('')}${KRAJE.map(k=>`<path d="${k.d}" fill="rgba(120,150,170,.05)" stroke="#5d7282" stroke-width="1.1"/>`).join('')}</g>`;
+  o+='<g class="sweep"><path d="M0 0L210 0A210 210 0 0 0 181.9 -105Z" fill="url(#sw)"/><line x2="210" stroke="#ff3b55" stroke-width="1.5"/></g>';
+  const R=rngF(Date.now()%100000),pts=OBCE.filter(v=>v.t!=='c');
+  for(let i=0;i<7;i++){const v=pts[Math.floor(R()*pts.length)],x=tx+v.x*K,y=ty+v.y*K;
+    o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="none" stroke="#d98b00" stroke-dasharray="3 3" opacity=".7"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#c8102e"/><circle class="blip" style="animation-delay:${(i*.7).toFixed(1)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="none" stroke="#ff3b55"/>`}
+  for(let i=0;i<10;i++){const v=pts[Math.floor(R()*pts.length)],x=tx+v.x*K,y=ty+v.y*K;o+=`<path d="M${x-2.5} ${y-2.5}l5 5m0 -5l-5 5" stroke="#b07a45" stroke-width="1.3"/>`}
+  o+='</g>';
+  o+='<text x="0" y="-216" text-anchor="middle" fill="#7f8a92" font-size="10">0°</text><text x="-200" y="200" fill="#7f8a92" font-size="10">48°40′ S · 19°30′ V</text><text x="200" y="200" text-anchor="end" fill="#c8102e" font-size="10" font-weight="700">● OHNISKÁ  </text>';
+  s.innerHTML=o}
+const showForm=id=>{$('#lgMain').hidden=!!id;['#lgStuF','#lgUcF'].forEach(f=>$(f).hidden=f!==id);if(id)$(id).querySelector('input').focus()};
+$$('.lgBack').forEach(b=>b.onclick=()=>showForm(null));
+$('#lgStu').onclick=()=>{$('#lgName').value=$('#stName').value;showForm('#lgStuF')};
+$('#lgUc').onclick=async()=>{await Promise.race([dbReady,new Promise(r=>setTimeout(r,3000))]);if(canEd)return enter('ucitel');showForm('#lgUcF');if(BACKEND==='fb')$('#lgEmail').focus()};
+$('#lgStuF').onsubmit=async e=>{e.preventDefault();const n=$('#lgName').value.trim();if(!n)return;$('#stName').value=n;LS.set('amo-name',n);await fbStudent();enter('student')};
+$('#lgUcF').onsubmit=async e=>{e.preventDefault();const err=x=>{$('#lgErr').textContent=x;SFX.bad()};
+  if(BACKEND==='fb'){try{const ok=await fbTeacher($('#lgEmail').value.trim(),$('#lgPw').value);$('#lgPw').value='';if(!ok)return err('Tento účet nemá oprávnenie učiteľa.');$('#lgErr').textContent='';enter('ucitel')}catch(x){err('Nesprávny e-mail alebo heslo.')}return}
+  if(hashS('amo:'+$('#lgPw').value).toString(36)===UCITEL_HASH){$('#lgPw').value='';$('#lgErr').textContent='';enter('ucitel')}else err('Nesprávne heslo.')};
+function enter(r){role=r;$('#landing').hidden=true;document.body.style.overflow='';showForm(null);
+  $('#tabUc').hidden=r!=='ucitel';
+  if(r==='ucitel'){if(!ucReady){ucReady=true;ucInit()}tab('ucitel')}
+  else{if(!S||!S.asg){$('#mode').value='student';syncMode();if(S){S.mode='student';if(base)base.mode='student'}}tab('ulohy')}
+  setVB();render()}
+$('#toLanding').onclick=()=>{stop();SFX.ping();$('#landing').hidden=false;document.body.style.overflow='hidden'};
+document.body.style.overflow='hidden';
+
+radar();sndUI();drawBase();upd();radii();syncMode();$('#stName').value=LS.get('amo-name')||'';$('#stName').oninput=()=>LS.set('amo-name',$('#stName').value);if(matchMedia('(max-width:600px)').matches)$('.legend').open=false;
+requestAnimationFrame(()=>{setVB();doGen();initDb()});
+const mapRO=new ResizeObserver(()=>{setVB()});mapRO.observe($('#mapw'));
+}
+</script>
+</body>
+</html>
